@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="description" content="초등학교 4학년 학생들을 위한 인터랙티브 도형 탐구 웹앱">
+  <title>🔷 도형 탐구 웹앱</title>
+
+  <!-- 한국어 폰트 (Noto Sans KR) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+
+  <style>
+    /* ===== 리셋 및 기본 스타일 ===== */
+    *, *::before, *::after {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 14px;
+      color: #2C3E50;
+      background: #F0F4F8;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* ===== CSS 변수 (디자인 토큰) ===== */
+    :root {
+      --primary: #4A90D9;
+      --primary-hover: #3A7BC8;
+      --primary-light: #E8F1FB;
+      --primary-glow: rgba(74, 144, 217, 0.3);
+      --accent: #FF9500;
+      --accent-light: #FFF3E0;
+      --danger: #FF6B6B;
+      --danger-hover: #E55A5A;
+      --success: #4ECDC4;
+      --bg: #F0F4F8;
+      --surface: #FFFFFF;
+      --surface-alt: #F8FAFE;
+      --text: #2C3E50;
+      --text-light: #7F8C9B;
+      --text-muted: #A0AEC0;
+      --border: #E2E8F0;
+      --shadow-sm: 0 1px 3px rgba(0,0,0,0.06);
+      --shadow-md: 0 4px 12px rgba(0,0,0,0.08);
+      --shadow-lg: 0 8px 24px rgba(0,0,0,0.12);
+      --radius: 12px;
+      --radius-sm: 8px;
+      --radius-xs: 4px;
+      --transition: 0.2s ease;
+      --tool-size: 48px;
+      --header-height: 52px;
+      --footer-height: 48px;
+      --sidebar-width: 68px;
+    }
+
+    /* ===== 전체 레이아웃 ===== */
+    .app-layout {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100vh;
+    }
+
+    /* ===== 상단 헤더 바 ===== */
+    .header {
+      height: var(--header-height);
+      background: linear-gradient(135deg, #4A90D9 0%, #357ABD 100%);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      box-shadow: var(--shadow-md);
+      z-index: 10;
+    }
+
+    .header-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: white;
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: -0.3px;
+    }
+
+    .header-title .logo-icon {
+      width: 28px;
+      height: 28px;
+      background: rgba(255,255,255,0.2);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 6px;
+    }
+
+    /* 헤더 액션 버튼 */
+    .header-btn {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 14px;
+      border: none;
+      border-radius: var(--radius-sm);
+      background: rgba(255,255,255,0.15);
+      color: white;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: var(--transition);
+      backdrop-filter: blur(4px);
+    }
+
+    .header-btn:hover {
+      background: rgba(255,255,255,0.28);
+      transform: translateY(-1px);
+    }
+
+    .header-btn.active {
+      background: rgba(255,255,255,0.3);
+      box-shadow: inset 0 0 0 1.5px rgba(255,255,255,0.4);
+    }
+
+    .header-btn svg {
+      width: 16px;
+      height: 16px;
+      fill: currentColor;
+    }
+
+    /* ===== 메인 컨텐츠 영역 ===== */
+    .main-content {
+      flex: 1;
+      display: flex;
+      overflow: hidden;
+    }
+
+    /* ===== 왼쪽 도구 사이드바 ===== */
+    .sidebar {
+      width: var(--sidebar-width);
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 10px 0;
+      gap: 4px;
+      box-shadow: var(--shadow-sm);
+      z-index: 5;
+      overflow-y: auto;
+    }
+
+    /* 도구 버튼 공통 스타일 */
+    .tool-btn {
+      width: var(--tool-size);
+      height: var(--tool-size);
+      border: none;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      color: var(--text-light);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      transition: var(--transition);
+      position: relative;
+      font-family: inherit;
+    }
+
+    .tool-btn:hover {
+      background: var(--primary-light);
+      color: var(--primary);
+      transform: scale(1.05);
+    }
+
+    .tool-btn.active {
+      background: var(--primary);
+      color: white;
+      box-shadow: 0 2px 8px var(--primary-glow);
+    }
+
+    .tool-btn svg {
+      width: 20px;
+      height: 20px;
+      fill: currentColor;
+      flex-shrink: 0;
+    }
+
+    .tool-btn .tool-label {
+      font-size: 9px;
+      font-weight: 500;
+      letter-spacing: -0.5px;
+      line-height: 1;
+    }
+
+    /* 도구 그룹 구분선 */
+    .tool-divider {
+      width: 36px;
+      height: 1px;
+      background: var(--border);
+      margin: 4px 0;
+    }
+
+    /* 도구 툴팁 */
+    .tool-btn::after {
+      content: attr(data-tooltip);
+      position: absolute;
+      left: calc(100% + 8px);
+      top: 50%;
+      transform: translateY(-50%);
+      background: var(--text);
+      color: white;
+      padding: 5px 10px;
+      border-radius: var(--radius-xs);
+      font-size: 12px;
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.15s;
+      z-index: 100;
+    }
+
+    .tool-btn:hover::after {
+      opacity: 1;
+    }
+
+    /* ===== 캔버스 컨테이너 ===== */
+    .canvas-container {
+      flex: 1;
+      position: relative;
+      background: var(--surface);
+      overflow: hidden;
+    }
+
+    #mainCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      background: white;
+    }
+
+    /* ===== 하단 상태 바 ===== */
+    .footer {
+      height: var(--footer-height);
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      padding: 0 12px;
+      gap: 8px;
+      box-shadow: 0 -1px 3px rgba(0,0,0,0.04);
+      z-index: 5;
+    }
+
+    /* 하단 버튼 그룹 */
+    .footer-actions {
+      display: flex;
+      gap: 4px;
+    }
+
+    .footer-btn {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 14px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: var(--transition);
+    }
+
+    .footer-btn:hover {
+      background: var(--primary-light);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .footer-btn.disabled {
+      opacity: 0.4;
+      pointer-events: none;
+    }
+
+    .footer-btn.danger:hover {
+      background: #FFF0F0;
+      border-color: var(--danger);
+      color: var(--danger);
+    }
+
+    .footer-btn svg {
+      width: 14px;
+      height: 14px;
+      fill: currentColor;
+    }
+
+    /* 구분선 */
+    .footer-divider {
+      width: 1px;
+      height: 24px;
+      background: var(--border);
+      margin: 0 4px;
+    }
+
+    /* 상태 텍스트 */
+    .status-text {
+      flex: 1;
+      text-align: right;
+      color: var(--text-light);
+      font-size: 12px;
+      padding-right: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* ===== 확인 모달 ===== */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.4);
+      backdrop-filter: blur(4px);
+      z-index: 1000;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .modal-overlay.show {
+      display: flex;
+    }
+
+    .modal-box {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 28px 32px;
+      max-width: 360px;
+      width: 90%;
+      box-shadow: var(--shadow-lg);
+      text-align: center;
+      animation: modalIn 0.25s ease;
+    }
+
+    @keyframes modalIn {
+      from { transform: scale(0.9); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+
+    .modal-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: #FFF0F0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 16px;
+      font-size: 24px;
+    }
+
+    .modal-message {
+      font-size: 14px;
+      color: var(--text);
+      line-height: 1.6;
+      margin-bottom: 24px;
+      white-space: pre-line;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+    }
+
+    .modal-btn {
+      padding: 10px 28px;
+      border: none;
+      border-radius: var(--radius-sm);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: var(--transition);
+    }
+
+    .modal-btn.confirm {
+      background: var(--danger);
+      color: white;
+    }
+
+    .modal-btn.confirm:hover {
+      background: var(--danger-hover);
+    }
+
+    .modal-btn.cancel {
+      background: var(--surface-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .modal-btn.cancel:hover {
+      background: var(--border);
+    }
+
+    /* ===== 2단계: 속성 패널 (도형 정보 표시) ===== */
+    .properties-panel {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      width: 200px;
+      max-height: calc(100% - 80px);
+      background: var(--surface);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-lg);
+      overflow-y: auto;
+      z-index: 20;
+      animation: slideIn 0.2s ease;
+    }
+    .properties-panel.hidden { display: none; }
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateX(10px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+    .props-header {
+      padding: 10px 14px;
+      font-weight: 700;
+      font-size: 13px;
+      color: var(--text);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .props-header .icon { font-size: 14px; }
+    .props-body { padding: 8px 12px 12px; }
+    .prop-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 3px 0;
+      font-size: 12px;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .prop-label { color: var(--text-light); }
+    .prop-value { color: var(--text); font-weight: 600; }
+    .prop-value.highlight {
+      color: var(--primary);
+      font-weight: 700;
+      font-size: 13px;
+    }
+    .prop-badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 12px;
+      color: white;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .prop-badge-sm {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 8px;
+      color: white;
+      font-size: 10px;
+      font-weight: 600;
+      margin-left: 4px;
+    }
+    .prop-section {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-top: 8px;
+      margin-bottom: 2px;
+    }
+    .prop-divider {
+      height: 1px;
+      background: var(--border);
+      margin: 8px 0;
+    }
+
+    /* ===== 3단계: 변환 패널 (밀기/뒤집기/돌리기) ===== */
+    .transform-panel {
+      position: absolute;
+      bottom: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--surface);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-lg);
+      padding: 10px 16px;
+      z-index: 20;
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: center;
+      animation: slideUp 0.2s ease;
+      max-width: 95%;
+    }
+    .transform-panel.hidden { display: none; }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateX(-50%) translateY(10px); }
+      to { opacity: 1; transform: translateX(-50%) translateY(0); }
+    }
+    .tf-group {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .tf-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-light);
+      min-width: 32px;
+    }
+    .tf-btn {
+      width: 34px;
+      height: 30px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--surface);
+      color: var(--text);
+      font-size: 14px;
+      font-family: inherit;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: var(--transition);
+    }
+    .tf-btn:hover {
+      background: var(--primary-light);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+    .tf-btn.text-btn {
+      width: auto;
+      padding: 0 8px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .tf-btn.active {
+      background: var(--primary);
+      color: white;
+      border-color: var(--primary);
+    }
+    .tf-select {
+      height: 30px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0 6px;
+      font-family: inherit;
+      font-size: 11px;
+      color: var(--text);
+      background: var(--surface);
+      cursor: pointer;
+    }
+    .tf-divider {
+      width: 1px;
+      height: 24px;
+      background: var(--border);
+    }
+
+    /* ===== 정다각형 모달 ===== */
+    .rp-modal { display: none; }
+    .rp-modal.show { display: flex; }
+    .rp-body {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      text-align: left;
+    }
+    .rp-field {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .rp-field label {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text);
+    }
+    .rp-field input {
+      width: 80px;
+      height: 36px;
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 0 10px;
+      font-family: inherit;
+      font-size: 16px;
+      font-weight: 600;
+      text-align: center;
+      color: var(--primary);
+      outline: none;
+      transition: var(--transition);
+    }
+    .rp-field input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px var(--primary-glow);
+    }
+
+    /* 사이드바 액션 버튼 (도구가 아닌 기능 버튼) */
+    .action-btn {
+      background: var(--surface-alt) !important;
+      border: 1px solid var(--border) !important;
+    }
+    .action-btn:hover {
+      background: var(--primary-light) !important;
+      border-color: var(--primary) !important;
+    }
+
+    /* ===== 반응형 (모바일/태블릿) ===== */
+    @media (max-width: 768px) {
+      :root {
+        --sidebar-width: 56px;
+        --tool-size: 42px;
+        --header-height: 46px;
+        --footer-height: 42px;
+      }
+      .header-title { font-size: 14px; }
+      .header-btn span { display: none; }
+      .tool-btn .tool-label { display: none; }
+      .tool-btn::after { display: none; }
+      .properties-panel { width: 170px; }
+      .transform-panel { gap: 6px; padding: 8px 10px; }
+      .tf-label { display: none; }
+    }
+  </style>
+</head>
+
+<body>
+  <!-- ===== 앱 전체 레이아웃 ===== -->
+  <div class="app-layout">
+
+    <!-- ===== 상단 헤더 ===== -->
+    <header class="header">
+      <div class="header-title">
+        <div class="logo-icon">◇</div>
+        <span>도형 탐구</span>
+      </div>
+      <div class="header-actions">
+        <!-- 측정값 ON/OFF 버튼 -->
+        <button id="btnMeasure" class="header-btn active" title="측정값 표시/숨기기">
+          <svg viewBox="0 0 24 24"><path d="M21 6H3a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h18a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1zM4 16V8h1v3h1V8h1v5h1V8h1v3h1V8h1v5h1V8h1v3h1V8h1v5h1V8h1v3h1V8h1v8H4z"/></svg>
+          <span>측정</span>
+        </button>
+        <!-- PNG 저장 버튼 -->
+        <button id="btnSave" class="header-btn" title="이미지로 저장하기">
+          <svg viewBox="0 0 24 24"><path d="M19 12v7H5v-7H3v7c0 1.1.9 2 2 2h14a2 2 0 0 0 2-2v-7h-2zm-6 .67l2.59-2.58L17 11.5l-5 5-5-5 1.41-1.41L11 12.67V3h2v9.67z"/></svg>
+          <span>저장</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- ===== 메인 영역 (사이드바 + 캔버스) ===== -->
+    <div class="main-content">
+
+      <!-- ===== 왼쪽 도구 사이드바 ===== -->
+      <aside class="sidebar">
+        <!-- 선택/이동 도구 -->
+        <button class="tool-btn" data-tool="pointer" data-tooltip="선택/이동 (1)">
+          <svg viewBox="0 0 24 24"><path d="M7 2l12 11.2-5.8.5 3.3 7.3-2.2 1-3.2-7.4L7 18.5z"/></svg>
+          <span class="tool-label">선택</span>
+        </button>
+
+        <div class="tool-divider"></div>
+
+        <!-- 점 그리기 -->
+        <button class="tool-btn" data-tool="point" data-tooltip="점 찍기 (2)">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/></svg>
+          <span class="tool-label">점</span>
+        </button>
+
+        <!-- 선분 그리기 -->
+        <button class="tool-btn" data-tool="segment" data-tooltip="선분 그리기 (3)">
+          <svg viewBox="0 0 24 24"><line x1="4" y1="20" x2="20" y2="4" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" fill="none"/><circle cx="4" cy="20" r="2.5"/><circle cx="20" cy="4" r="2.5"/></svg>
+          <span class="tool-label">선분</span>
+        </button>
+
+        <!-- 직선 그리기 -->
+        <button class="tool-btn" data-tool="line" data-tooltip="직선 그리기 (4)">
+          <svg viewBox="0 0 24 24"><line x1="1" y1="23" x2="23" y2="1" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-dasharray="4 3" fill="none"/><circle cx="8" cy="16" r="2"/><circle cx="16" cy="8" r="2"/></svg>
+          <span class="tool-label">직선</span>
+        </button>
+
+        <div class="tool-divider"></div>
+
+        <!-- 다각형 그리기 -->
+        <button class="tool-btn" data-tool="polygon" data-tooltip="다각형 그리기 (5)">
+          <svg viewBox="0 0 24 24"><polygon points="12,3 21,10 18,20 6,20 3,10" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+          <span class="tool-label">다각형</span>
+        </button>
+
+        <!-- 원 그리기 -->
+        <button class="tool-btn" data-tool="circle" data-tooltip="원 그리기 (6)">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="1.5"/></svg>
+          <span class="tool-label">원</span>
+        </button>
+
+        <div class="tool-divider"></div>
+
+        <!-- 삭제 도구 -->
+        <button class="tool-btn" data-tool="delete" data-tooltip="삭제하기 (7)">
+          <svg viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V7H6v12zM8 9h8v10H8V9zm7.5-5l-1-1h-5l-1 1H5v2h14V4h-3.5z"/></svg>
+          <span class="tool-label">삭제</span>
+        </button>
+
+        <div class="tool-divider"></div>
+
+        <!-- 정다각형 자동 생성 (2단계) -->
+        <button class="tool-btn action-btn" id="btnRegularPoly" data-tooltip="정다각형 만들기">
+          <svg viewBox="0 0 24 24"><polygon points="12,2 22,9 19,20 5,20 2,9" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg>
+          <span class="tool-label">정다각형</span>
+        </button>
+
+        <!-- 복사 (2단계) -->
+        <button class="tool-btn action-btn" id="btnCopyShape" data-tooltip="도형 복사">
+          <svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+          <span class="tool-label">복사</span>
+        </button>
+      </aside>
+
+      <!-- ===== 캔버스 영역 ===== -->
+      <div class="canvas-container" id="canvasContainer">
+        <canvas id="mainCanvas"></canvas>
+
+        <!-- 2단계: 도형 속성 패널 (선택 시 표시) -->
+        <div id="propertiesPanel" class="properties-panel hidden">
+          <div class="props-header">
+            <span class="icon">📊</span> 도형 정보
+          </div>
+          <div class="props-body" id="propsContent"></div>
+        </div>
+
+        <!-- 3단계: 변환 컨트롤 패널 (선택 시 표시) -->
+        <div id="transformPanel" class="transform-panel hidden">
+          <!-- 밀기 -->
+          <div class="tf-group">
+            <span class="tf-label">밀기</span>
+            <button class="tf-btn" data-translate="up" title="위로 밀기">↑</button>
+            <button class="tf-btn" data-translate="down" title="아래로 밀기">↓</button>
+            <button class="tf-btn" data-translate="left" title="왼쪽으로 밀기">←</button>
+            <button class="tf-btn" data-translate="right" title="오른쪽으로 밀기">→</button>
+            <select id="translateSteps" class="tf-select" title="이동 칸수">
+              <option value="1">1칸</option>
+              <option value="2">2칸</option>
+              <option value="3">3칸</option>
+              <option value="5">5칸</option>
+            </select>
+          </div>
+
+          <div class="tf-divider"></div>
+
+          <!-- 뒤집기 -->
+          <div class="tf-group">
+            <span class="tf-label">뒤집기</span>
+            <button class="tf-btn text-btn" data-reflect="horizontal" title="좌우 뒤집기">↔ 좌우</button>
+            <button class="tf-btn text-btn" data-reflect="vertical" title="상하 뒤집기">↕ 상하</button>
+          </div>
+
+          <div class="tf-divider"></div>
+
+          <!-- 돌리기 -->
+          <div class="tf-group">
+            <span class="tf-label">돌리기</span>
+            <button class="tf-btn text-btn" data-rotate="-90" title="반시계 90°">↺90°</button>
+            <button class="tf-btn text-btn" data-rotate="90" title="시계 90°">↻90°</button>
+            <button class="tf-btn text-btn" data-rotate="180" title="180°">180°</button>
+          </div>
+
+          <div class="tf-divider"></div>
+
+          <!-- 잔상 토글 -->
+          <div class="tf-group">
+            <button class="tf-btn text-btn active" id="btnGhost" title="잔상 표시 ON/OFF">👻 잔상</button>
+            <button class="tf-btn text-btn" id="btnClearGhost" title="잔상 지우기">🧹 지우기</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== 하단 상태 바 ===== -->
+    <footer class="footer">
+      <div class="footer-actions">
+        <!-- 실행 취소 -->
+        <button id="btnUndo" class="footer-btn disabled" title="실행 취소 (Ctrl+Z)">
+          <svg viewBox="0 0 24 24"><path d="M12.5 8c-2.65 0-5.05 1.04-6.83 2.73L3 8v9h9l-2.83-2.83A7.95 7.95 0 0 1 12.5 10c3.13 0 5.83 1.81 7.15 4.43l1.85-.93A9.97 9.97 0 0 0 12.5 8z"/></svg>
+          <span>취소</span>
+        </button>
+        <!-- 다시 실행 -->
+        <button id="btnRedo" class="footer-btn disabled" title="다시 실행 (Ctrl+Y)">
+          <svg viewBox="0 0 24 24"><path d="M18.4 10.6C16.55 8.99 14.15 8 11.5 8c-4.16 0-7.74 2.42-9.44 5.93l1.85.93A8.05 8.05 0 0 1 11.5 10c2.33 0 4.45.94 5.97 2.47L14.5 15.5h7v-7l-3.1 2.1z"/></svg>
+          <span>다시</span>
+        </button>
+
+        <div class="footer-divider"></div>
+
+        <!-- 전체 초기화 -->
+        <button id="btnClear" class="footer-btn danger" title="모든 도형 삭제">
+          <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm5 13.59L15.59 17 12 13.41 8.41 17 7 15.59 10.59 12 7 8.41 8.41 7 12 10.59 15.59 7 17 8.41 13.41 12 17 15.59z"/></svg>
+          <span>초기화</span>
+        </button>
+      </div>
+
+      <!-- 상태 메시지 -->
+      <div id="statusText" class="status-text">도구를 선택하세요</div>
+    </footer>
+  </div>
+
+  <!-- ===== 확인 모달 ===== -->
+  <div id="modalOverlay" class="modal-overlay">
+    <div class="modal-box">
+      <div class="modal-icon">⚠️</div>
+      <div id="modalMessage" class="modal-message"></div>
+      <div class="modal-actions">
+        <button id="modalCancel" class="modal-btn cancel">취소</button>
+        <button id="modalConfirm" class="modal-btn confirm">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 정다각형 생성 모달 (2단계) ===== -->
+  <div id="rpModal" class="modal-overlay rp-modal">
+    <div class="modal-box">
+      <div class="modal-icon" style="background:#E8F1FB">⬡</div>
+      <div style="font-weight:700; font-size:16px; margin-bottom:16px;">정다각형 만들기</div>
+      <div class="rp-body">
+        <div class="rp-field">
+          <label for="rpSides">변의 수</label>
+          <input type="number" id="rpSides" min="3" max="12" value="6">
+        </div>
+        <div class="rp-field">
+          <label for="rpSize">크기 (칸)</label>
+          <input type="number" id="rpSize" min="1" max="10" value="4">
+        </div>
+      </div>
+      <div class="modal-actions" style="margin-top:20px">
+        <button id="rpCancel" class="modal-btn cancel">취소</button>
+        <button id="rpConfirm" class="modal-btn confirm" style="background:var(--primary)">만들기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== JavaScript 모듈 포함 ===== -->
+  <!-- 
+    GAS에서는 아래 템플릿 구문으로 다른 HTML 파일을 포함합니다.
+    로컬 테스트 시에는 수동으로 해당 파일의 <script> 내용을 여기에 붙여넣으세요.
+  -->
+  <?!= include('App'); ?>
+  <?!= include('Tools'); ?>
+  <?!= include('UI'); ?>
+
+  <!-- 앱 초기화 -->
+  <script>
+    /**
+     * 앱을 초기화합니다.
+     * GAS 샌드박스 환경에서는 DOMContentLoaded가 이미 지나갔을 수 있으므로
+     * 안전하게 setTimeout을 사용하여 실행 순서를 보장합니다.
+     */
+    setTimeout(function() {
+      initApp();  // 캔버스 및 렌더링 엔진 초기화 (App.html)
+      initUI();   // UI 이벤트 리스너 등록 (UI.html)
+    }, 0);
+  </script>
+</body>
+</html>

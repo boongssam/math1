@@ -1,0 +1,753 @@
+<script>
+/**
+ * ===================================================
+ * 도형 탐구 웹앱 - 핵심 엔진 (App.html)
+ * ===================================================
+ * 캔버스 초기화, 격자(Grid) 시스템, 도형 데이터 관리,
+ * 렌더링 엔진, Undo/Redo, 선택/이동 기능을 담당합니다.
+ */
+
+// ===== 전역 상태 관리 객체 =====
+// 앱의 모든 상태를 하나의 객체로 관리합니다.
+const app = {
+  canvas: null,           // 캔버스 DOM 요소
+  ctx: null,              // 캔버스 2D 컨텍스트
+  gridSize: 30,           // 격자 간격 (픽셀 단위)
+  shapes: [],             // 모든 도형 배열
+  selectedShapeId: null,  // 현재 선택된 도형 ID
+  selectedVertexIdx: -1,  // 선택된 꼭짓점 인덱스 (-1이면 없음)
+  activeTool: 'pointer',  // 현재 활성화된 도구 이름
+  isDrawing: false,       // 그리기 진행 중 여부
+  tempPoints: [],         // 그리기 중인 임시 꼭짓점들
+  history: [],            // Undo 히스토리 스택
+  historyIndex: -1,       // 현재 히스토리 위치
+  maxHistory: 50,         // 최대 히스토리 저장 개수
+  showMeasurements: true, // 측정값 표시 여부
+  mousePos: { x: 0, y: 0 },    // 현재 마우스 실제 위치
+  snappedPos: { x: 0, y: 0 },  // 격자에 스냅된 마우스 위치
+  isDragging: false,      // 도형/꼭짓점 드래그 중 여부
+  dragOffset: { x: 0, y: 0 },  // 드래그 시작 오프셋
+  nextId: 1,              // 다음 도형 ID 번호
+  statusText: '도구를 선택하세요',  // 하단 상태바 텍스트
+  ghostShapes: [],        // 잔상 도형 (3단계에서 사용)
+  isAnimating: false,     // 변환 애니메이션 진행 중 여부
+  showGhosts: true,       // 잔상(변환 전 위치) 표시 여부
+  needsRender: true,      // 렌더링 필요 여부 (최적화)
+  canvasRect: null,       // 캔버스 위치/크기 정보
+  colors: {               // 도형 색상 팔레트
+    default: '#4A90D9',
+    selected: '#FF6B6B',
+    preview: '#7BB3E8',
+    ghost: 'rgba(74, 144, 217, 0.2)',
+    rightAngle: '#FF9500',
+    measurement: '#2C3E50',
+    fill: 'rgba(74, 144, 217, 0.12)',
+    fillSelected: 'rgba(255, 107, 107, 0.12)',
+    vertex: '#FFFFFF',
+    vertexStroke: '#4A90D9',
+    vertexSelected: '#FF6B6B',
+    grid: '#DCE6F0',
+    gridDot: '#B0C4DE',
+    snapDot: '#4A90D9'
+  }
+};
+
+// ===== 캔버스 초기화 =====
+/**
+ * 캔버스를 초기화하고 렌더링 루프를 시작합니다.
+ * 고해상도(Retina) 디스플레이를 지원합니다.
+ */
+function initApp() {
+  app.canvas = document.getElementById('mainCanvas');
+  app.ctx = app.canvas.getContext('2d');
+
+  // 캔버스 크기를 컨테이너에 맞게 조절
+  resizeCanvas();
+
+  // 초기 히스토리 저장 (빈 상태)
+  saveHistory();
+
+  // 렌더링 루프 시작
+  requestAnimationFrame(renderLoop);
+
+  // 윈도우 크기 변경 시 캔버스 재조정
+  window.addEventListener('resize', resizeCanvas);
+
+  console.log('✅ 도형 탐구 앱 초기화 완료');
+}
+
+/**
+ * 캔버스 크기를 컨테이너에 맞게 조절합니다.
+ * 고해상도(Retina) 디스플레이를 지원하기 위해
+ * devicePixelRatio를 고려합니다.
+ */
+function resizeCanvas() {
+  const container = document.getElementById('canvasContainer');
+  const dpr = window.devicePixelRatio || 1;
+  const rect = container.getBoundingClientRect();
+
+  // 캔버스 실제 픽셀 크기 (고해상도 지원)
+  app.canvas.width = rect.width * dpr;
+  app.canvas.height = rect.height * dpr;
+
+  // CSS 표시 크기
+  app.canvas.style.width = rect.width + 'px';
+  app.canvas.style.height = rect.height + 'px';
+
+  // 컨텍스트 스케일 조정
+  app.ctx.scale(dpr, dpr);
+
+  // 캔버스 위치 정보 캐시
+  app.canvasRect = rect;
+
+  // 다시 그리기 요청
+  requestRender();
+}
+
+// ===== 격자(Grid) 시스템 =====
+/**
+ * 모눈종이 격자를 그립니다.
+ * - 연한 격자선 (가로/세로)
+ * - 격자 교차점에 점 표시
+ * - 현재 스냅 위치에 강조 점 표시
+ */
+function drawGrid() {
+  const ctx = app.ctx;
+  const w = app.canvasRect.width;
+  const h = app.canvasRect.height;
+  const gs = app.gridSize;
+
+  // --- 격자선 그리기 ---
+  ctx.strokeStyle = app.colors.grid;
+  ctx.lineWidth = 0.5;
+  ctx.beginPath();
+
+  // 세로선
+  for (let x = gs; x < w; x += gs) {
+    ctx.moveTo(x + 0.5, 0);
+    ctx.lineTo(x + 0.5, h);
+  }
+  // 가로선
+  for (let y = gs; y < h; y += gs) {
+    ctx.moveTo(0, y + 0.5);
+    ctx.lineTo(w, y + 0.5);
+  }
+  ctx.stroke();
+
+  // --- 격자 교차점에 점 그리기 ---
+  ctx.fillStyle = app.colors.gridDot;
+  for (let x = gs; x < w; x += gs) {
+    for (let y = gs; y < h; y += gs) {
+      ctx.beginPath();
+      ctx.arc(x, y, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // --- 현재 스냅 위치 강조 표시 ---
+  if (app.activeTool !== 'pointer' && app.activeTool !== 'delete') {
+    ctx.fillStyle = app.colors.snapDot;
+    ctx.globalAlpha = 0.5;
+    ctx.beginPath();
+    ctx.arc(app.snappedPos.x, app.snappedPos.y, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1.0;
+  }
+}
+
+/**
+ * 주어진 좌표를 가장 가까운 격자점으로 스냅합니다.
+ * 학생들이 정확한 위치에 점을 쉽게 찍을 수 있도록 합니다.
+ * @param {number} x - 원래 x 좌표
+ * @param {number} y - 원래 y 좌표
+ * @return {Object} {x, y} 스냅된 좌표
+ */
+function snapToGrid(x, y) {
+  const gs = app.gridSize;
+  return {
+    x: Math.round(x / gs) * gs,
+    y: Math.round(y / gs) * gs
+  };
+}
+
+// ===== 도형 데이터 관리 =====
+/**
+ * 고유한 도형 ID를 생성합니다.
+ * @return {string} 고유 ID (예: 'shape_001')
+ */
+function generateId() {
+  return 'shape_' + String(app.nextId++).padStart(3, '0');
+}
+
+/**
+ * 새로운 도형을 추가합니다.
+ * @param {Object} shape - 도형 객체
+ * @return {Object} 추가된 도형 객체
+ */
+function addShape(shape) {
+  if (!shape.id) shape.id = generateId();
+  if (!shape.color) shape.color = app.colors.default;
+  if (!shape.fillColor && (shape.type === 'polygon' || shape.type === 'circle')) {
+    shape.fillColor = app.colors.fill;
+  }
+  shape.selected = false;
+  app.shapes.push(shape);
+  saveHistory();
+  requestRender();
+  return shape;
+}
+
+/**
+ * ID로 도형을 찾습니다.
+ * @param {string} id - 도형 ID
+ * @return {Object|null} 찾은 도형 또는 null
+ */
+function getShapeById(id) {
+  return app.shapes.find(s => s.id === id) || null;
+}
+
+/**
+ * ID로 도형을 삭제합니다.
+ * @param {string} id - 삭제할 도형 ID
+ */
+function removeShape(id) {
+  const idx = app.shapes.findIndex(s => s.id === id);
+  if (idx !== -1) {
+    app.shapes.splice(idx, 1);
+    if (app.selectedShapeId === id) {
+      app.selectedShapeId = null;
+      app.selectedVertexIdx = -1;
+    }
+    saveHistory();
+    requestRender();
+  }
+}
+
+/**
+ * 도형을 선택합니다.
+ * @param {string} id - 선택할 도형 ID (null이면 선택 해제)
+ */
+function selectShape(id) {
+  // 기존 선택 해제
+  app.shapes.forEach(s => s.selected = false);
+  app.selectedShapeId = id;
+  app.selectedVertexIdx = -1;
+
+  if (id) {
+    const shape = getShapeById(id);
+    if (shape) shape.selected = true;
+  }
+  // 속성 패널 업데이트 (2단계 분류/탐구용)
+  if (typeof updatePropertiesPanel === 'function') {
+    updatePropertiesPanel(id);
+  }
+  requestRender();
+}
+
+/**
+ * 모든 도형의 선택을 해제합니다.
+ */
+function deselectAll() {
+  selectShape(null);
+}
+
+/**
+ * 모든 도형을 삭제하고 초기 상태로 복원합니다.
+ */
+function clearAll() {
+  app.shapes = [];
+  app.ghostShapes = [];
+  app.selectedShapeId = null;
+  app.selectedVertexIdx = -1;
+  app.isDrawing = false;
+  app.tempPoints = [];
+  app.history = [];
+  app.historyIndex = -1;
+  saveHistory();
+  setStatus('모든 도형이 삭제되었습니다');
+  requestRender();
+}
+
+// ===== Undo/Redo 시스템 =====
+/**
+ * 현재 도형 상태를 히스토리에 저장합니다.
+ * 깊은 복사(deep copy)를 사용하여 이전 상태를 보존합니다.
+ */
+function saveHistory() {
+  // 현재 위치 이후의 히스토리 제거 (새 분기 시작)
+  if (app.historyIndex < app.history.length - 1) {
+    app.history = app.history.slice(0, app.historyIndex + 1);
+  }
+
+  // 현재 상태의 깊은 복사본 저장
+  const snapshot = JSON.parse(JSON.stringify(app.shapes));
+  app.history.push(snapshot);
+
+  // 최대 히스토리 개수 제한
+  if (app.history.length > app.maxHistory) {
+    app.history.shift();
+  }
+
+  app.historyIndex = app.history.length - 1;
+  updateUndoRedoButtons();
+}
+
+/**
+ * 마지막 작업을 취소합니다 (Undo).
+ */
+function undo() {
+  if (app.historyIndex > 0) {
+    app.historyIndex--;
+    app.shapes = JSON.parse(JSON.stringify(app.history[app.historyIndex]));
+    app.selectedShapeId = null;
+    app.selectedVertexIdx = -1;
+    app.isDrawing = false;
+    app.tempPoints = [];
+    setStatus('실행 취소 완료');
+    updateUndoRedoButtons();
+    requestRender();
+  }
+}
+
+/**
+ * 취소한 작업을 다시 실행합니다 (Redo).
+ */
+function redo() {
+  if (app.historyIndex < app.history.length - 1) {
+    app.historyIndex++;
+    app.shapes = JSON.parse(JSON.stringify(app.history[app.historyIndex]));
+    app.selectedShapeId = null;
+    app.selectedVertexIdx = -1;
+    app.isDrawing = false;
+    app.tempPoints = [];
+    setStatus('다시 실행 완료');
+    updateUndoRedoButtons();
+    requestRender();
+  }
+}
+
+/**
+ * Undo/Redo 버튼의 활성/비활성 상태를 업데이트합니다.
+ */
+function updateUndoRedoButtons() {
+  const undoBtn = document.getElementById('btnUndo');
+  const redoBtn = document.getElementById('btnRedo');
+  if (undoBtn) undoBtn.classList.toggle('disabled', app.historyIndex <= 0);
+  if (redoBtn) redoBtn.classList.toggle('disabled', app.historyIndex >= app.history.length - 1);
+}
+
+// ===== 충돌 판정 (Hit Testing) =====
+/**
+ * 클릭 위치에 있는 도형을 찾습니다.
+ * 가장 위에 그려진(배열 뒤쪽) 도형을 우선 반환합니다.
+ * @param {number} x - 클릭 x 좌표
+ * @param {number} y - 클릭 y 좌표
+ * @return {Object|null} 찾은 도형 또는 null
+ */
+function hitTestShape(x, y) {
+  const hitRadius = 10; // 클릭 감지 반경
+
+  // 뒤에서부터 탐색 (위에 그려진 도형 우선)
+  for (let i = app.shapes.length - 1; i >= 0; i--) {
+    const shape = app.shapes[i];
+
+    switch (shape.type) {
+      case 'point':
+        if (distanceBetween({ x, y }, shape.points[0]) < hitRadius) return shape;
+        break;
+
+      case 'segment':
+        if (distToSegment({ x, y }, shape.points[0], shape.points[1]) < hitRadius) return shape;
+        break;
+
+      case 'line':
+        if (distToLine({ x, y }, shape.points[0], shape.points[1]) < hitRadius) return shape;
+        break;
+
+      case 'polygon':
+        // 다각형 내부 또는 변 위에 있는지 확인
+        if (pointInPolygon({ x, y }, shape.points)) return shape;
+        for (let j = 0; j < shape.points.length; j++) {
+          const next = (j + 1) % shape.points.length;
+          if (distToSegment({ x, y }, shape.points[j], shape.points[next]) < hitRadius) return shape;
+        }
+        break;
+
+      case 'circle':
+        const dist = distanceBetween({ x, y }, shape.points[0]);
+        if (Math.abs(dist - shape.radius) < hitRadius || dist < shape.radius) return shape;
+        break;
+    }
+  }
+  return null;
+}
+
+/**
+ * 클릭 위치에 있는 꼭짓점을 찾습니다.
+ * @param {number} x - 클릭 x 좌표
+ * @param {number} y - 클릭 y 좌표
+ * @return {Object|null} {shape, vertexIndex} 또는 null
+ */
+function hitTestVertex(x, y) {
+  const hitRadius = 12;
+
+  for (let i = app.shapes.length - 1; i >= 0; i--) {
+    const shape = app.shapes[i];
+    if (!shape.selected) continue; // 선택된 도형의 꼭짓점만 검사
+
+    for (let j = 0; j < shape.points.length; j++) {
+      if (distanceBetween({ x, y }, shape.points[j]) < hitRadius) {
+        return { shape: shape, vertexIndex: j };
+      }
+    }
+  }
+  return null;
+}
+
+// ===== 수학 유틸리티 함수 =====
+/**
+ * 두 점 사이의 거리를 계산합니다.
+ * @param {Object} p1 - 첫 번째 점 {x, y}
+ * @param {Object} p2 - 두 번째 점 {x, y}
+ * @return {number} 거리 (픽셀)
+ */
+function distanceBetween(p1, p2) {
+  const dx = p2.x - p1.x;
+  const dy = p2.y - p1.y;
+  return Math.sqrt(dx * dx + dy * dy);
+}
+
+/**
+ * 두 점 사이의 거리를 격자 단위로 계산합니다.
+ * @param {Object} p1 - 첫 번째 점 {x, y}
+ * @param {Object} p2 - 두 번째 점 {x, y}
+ * @return {number} 거리 (격자 단위, 소수점 1자리)
+ */
+function distanceInGrid(p1, p2) {
+  const px = distanceBetween(p1, p2);
+  return Math.round((px / app.gridSize) * 10) / 10;
+}
+
+/**
+ * 점에서 선분까지의 최단 거리를 계산합니다.
+ * @param {Object} p - 점 {x, y}
+ * @param {Object} v - 선분 시작점 {x, y}
+ * @param {Object} w - 선분 끝점 {x, y}
+ * @return {number} 최단 거리 (픽셀)
+ */
+function distToSegment(p, v, w) {
+  const l2 = (w.x - v.x) ** 2 + (w.y - v.y) ** 2;
+  if (l2 === 0) return distanceBetween(p, v);
+  let t = ((p.x - v.x) * (w.x - v.x) + (p.y - v.y) * (w.y - v.y)) / l2;
+  t = Math.max(0, Math.min(1, t));
+  const proj = { x: v.x + t * (w.x - v.x), y: v.y + t * (w.y - v.y) };
+  return distanceBetween(p, proj);
+}
+
+/**
+ * 점에서 직선(무한 연장)까지의 최단 거리를 계산합니다.
+ * @param {Object} p - 점 {x, y}
+ * @param {Object} v - 직선 위의 점1 {x, y}
+ * @param {Object} w - 직선 위의 점2 {x, y}
+ * @return {number} 최단 거리 (픽셀)
+ */
+function distToLine(p, v, w) {
+  const dx = w.x - v.x;
+  const dy = w.y - v.y;
+  const len = Math.sqrt(dx * dx + dy * dy);
+  if (len === 0) return distanceBetween(p, v);
+  return Math.abs((p.x - v.x) * dy - (p.y - v.y) * dx) / len;
+}
+
+/**
+ * 점이 다각형 내부에 있는지 판정합니다 (Ray Casting 알고리즘).
+ * @param {Object} point - 점 {x, y}
+ * @param {Array} polygon - 다각형 꼭짓점 배열 [{x, y}, ...]
+ * @return {boolean} 내부에 있으면 true
+ */
+function pointInPolygon(point, polygon) {
+  let inside = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const xi = polygon[i].x, yi = polygon[i].y;
+    const xj = polygon[j].x, yj = polygon[j].y;
+    if (((yi > point.y) !== (yj > point.y)) &&
+        (point.x < (xj - xi) * (point.y - yi) / (yj - yi) + xi)) {
+      inside = !inside;
+    }
+  }
+  return inside;
+}
+
+/**
+ * 세 점이 이루는 각도를 계산합니다 (도 단위).
+ * p1 → vertex → p2 순서로 이루는 각도를 반환합니다.
+ * @param {Object} p1 - 첫 번째 점 {x, y}
+ * @param {Object} vertex - 꼭짓점 {x, y}
+ * @param {Object} p2 - 두 번째 점 {x, y}
+ * @return {number} 각도 (0~360도)
+ */
+function calculateAngle(p1, vertex, p2) {
+  const v1 = { x: p1.x - vertex.x, y: p1.y - vertex.y };
+  const v2 = { x: p2.x - vertex.x, y: p2.y - vertex.y };
+
+  const dot = v1.x * v2.x + v1.y * v2.y;
+  const cross = v1.x * v2.y - v1.y * v2.x;
+  let angle = Math.atan2(Math.abs(cross), dot);
+  angle = angle * 180 / Math.PI;
+
+  return Math.round(angle * 10) / 10;
+}
+
+/**
+ * 다각형의 넓이를 계산합니다 (신발끈 공식, Shoelace Formula).
+ * @param {Array} points - 꼭짓점 배열 [{x, y}, ...]
+ * @return {number} 넓이 (격자 단위의 제곱)
+ */
+function calculateArea(points) {
+  let area = 0;
+  const n = points.length;
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    area += points[i].x * points[j].y;
+    area -= points[j].x * points[i].y;
+  }
+  area = Math.abs(area) / 2;
+  // 격자 단위로 변환
+  return Math.round((area / (app.gridSize * app.gridSize)) * 10) / 10;
+}
+
+// ===== 렌더링 엔진 =====
+/**
+ * 렌더링 요청 (다음 프레임에 다시 그리기)
+ */
+function requestRender() {
+  app.needsRender = true;
+}
+
+/**
+ * 렌더링 루프 (requestAnimationFrame 기반)
+ * 변경이 있을 때만 다시 그립니다.
+ */
+function renderLoop() {
+  if (app.needsRender) {
+    render();
+    app.needsRender = false;
+  }
+  requestAnimationFrame(renderLoop);
+}
+
+/**
+ * 메인 렌더링 함수
+ * 캔버스를 지우고 모든 요소를 순서대로 다시 그립니다.
+ */
+function render() {
+  const ctx = app.ctx;
+  const w = app.canvasRect.width;
+  const h = app.canvasRect.height;
+
+  // 1. 캔버스 초기화 (하얀 배경)
+  ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 0, w, h);
+
+  // 2. 격자 그리기
+  drawGrid();
+
+  // 3. 잔상 도형 그리기 (3단계 변환용)
+  drawGhostShapes();
+
+  // 4. 모든 도형 그리기
+  app.shapes.forEach(shape => drawShape(shape));
+
+  // 5. 측정값 표시 (ON일 때만)
+  if (app.showMeasurements) {
+    drawAllMeasurements();
+  }
+
+  // 6. 현재 그리기 도구 미리보기
+  drawToolPreview();
+}
+
+/**
+ * 개별 도형을 그립니다.
+ * @param {Object} shape - 도형 객체
+ */
+function drawShape(shape) {
+  const ctx = app.ctx;
+  const isSelected = shape.selected;
+  const strokeColor = isSelected ? app.colors.selected : shape.color;
+  const lineWidth = isSelected ? 2.5 : 2;
+
+  ctx.strokeStyle = strokeColor;
+  ctx.lineWidth = lineWidth;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  switch (shape.type) {
+    case 'point':
+      drawPoint(ctx, shape.points[0], strokeColor, isSelected);
+      break;
+
+    case 'segment':
+      drawSegment(ctx, shape.points[0], shape.points[1], strokeColor, lineWidth);
+      if (isSelected) {
+        drawVertexHandles(ctx, shape.points, isSelected);
+      }
+      break;
+
+    case 'line':
+      drawInfiniteLine(ctx, shape.points[0], shape.points[1], strokeColor, lineWidth);
+      if (isSelected) {
+        drawVertexHandles(ctx, shape.points, isSelected);
+      }
+      break;
+
+    case 'polygon':
+      drawPolygon(ctx, shape.points, strokeColor, 
+                  isSelected ? app.colors.fillSelected : shape.fillColor, lineWidth);
+      if (isSelected) {
+        drawVertexHandles(ctx, shape.points, isSelected);
+      }
+      break;
+
+    case 'circle':
+      drawCircle(ctx, shape.points[0], shape.radius, strokeColor,
+                 isSelected ? app.colors.fillSelected : shape.fillColor, lineWidth);
+      if (isSelected) {
+        drawPoint(ctx, shape.points[0], strokeColor, true); // 중심점
+      }
+      break;
+  }
+}
+
+/**
+ * 점을 그립니다.
+ */
+function drawPoint(ctx, p, color, highlight) {
+  ctx.beginPath();
+  ctx.arc(p.x, p.y, highlight ? 6 : 5, 0, Math.PI * 2);
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.strokeStyle = '#FFFFFF';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+}
+
+/**
+ * 선분을 그립니다.
+ */
+function drawSegment(ctx, p1, p2, color, width) {
+  ctx.beginPath();
+  ctx.moveTo(p1.x, p1.y);
+  ctx.lineTo(p2.x, p2.y);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.stroke();
+}
+
+/**
+ * 무한 직선을 그립니다 (캔버스 밖으로 연장).
+ */
+function drawInfiniteLine(ctx, p1, p2, color, width) {
+  const dx = p2.x - p1.x;
+  const dy = p2.y - p1.y;
+  const len = Math.sqrt(dx * dx + dy * dy);
+  if (len === 0) return;
+
+  // 캔버스 대각선 길이만큼 양쪽으로 연장
+  const extend = 5000;
+  const nx = dx / len;
+  const ny = dy / len;
+
+  ctx.beginPath();
+  ctx.moveTo(p1.x - nx * extend, p1.y - ny * extend);
+  ctx.lineTo(p1.x + nx * extend, p1.y + ny * extend);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.setLineDash([8, 4]); // 직선은 점선으로 표시
+  ctx.stroke();
+  ctx.setLineDash([]); // 점선 해제
+
+  // 기준 두 점 표시
+  drawPoint(ctx, p1, color, false);
+  drawPoint(ctx, p2, color, false);
+}
+
+/**
+ * 다각형을 그립니다 (채움 + 테두리).
+ */
+function drawPolygon(ctx, points, strokeColor, fillColor, width) {
+  if (points.length < 2) return;
+
+  ctx.beginPath();
+  ctx.moveTo(points[0].x, points[0].y);
+  for (let i = 1; i < points.length; i++) {
+    ctx.lineTo(points[i].x, points[i].y);
+  }
+  ctx.closePath();
+
+  if (fillColor && points.length >= 3) {
+    ctx.fillStyle = fillColor;
+    ctx.fill();
+  }
+
+  ctx.strokeStyle = strokeColor;
+  ctx.lineWidth = width;
+  ctx.stroke();
+}
+
+/**
+ * 원을 그립니다 (채움 + 테두리).
+ */
+function drawCircle(ctx, center, radius, strokeColor, fillColor, width) {
+  ctx.beginPath();
+  ctx.arc(center.x, center.y, radius, 0, Math.PI * 2);
+
+  if (fillColor) {
+    ctx.fillStyle = fillColor;
+    ctx.fill();
+  }
+
+  ctx.strokeStyle = strokeColor;
+  ctx.lineWidth = width;
+  ctx.stroke();
+}
+
+/**
+ * 선택된 도형의 꼭짓점 핸들(조작점)을 그립니다.
+ * 학생들이 드래그하여 꼭짓점을 이동할 수 있습니다.
+ */
+function drawVertexHandles(ctx, points, isSelected) {
+  points.forEach((p, idx) => {
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 6, 0, Math.PI * 2);
+    ctx.fillStyle = app.colors.vertex;
+    ctx.fill();
+    ctx.strokeStyle = isSelected ? app.colors.vertexSelected : app.colors.vertexStroke;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  });
+}
+
+/**
+ * 잔상(고스트) 도형을 그립니다.
+ * 밀기/뒤집기/돌리기 전의 원래 위치를 투명하게 표시합니다.
+ */
+function drawGhostShapes() {
+  const ctx = app.ctx;
+  ctx.globalAlpha = 0.25;
+  app.ghostShapes.forEach(shape => drawShape(shape));
+  ctx.globalAlpha = 1.0;
+}
+
+// ===== 상태 표시 =====
+/**
+ * 하단 상태바의 텍스트를 업데이트합니다.
+ * @param {string} text - 표시할 상태 텍스트
+ */
+function setStatus(text) {
+  app.statusText = text;
+  const statusEl = document.getElementById('statusText');
+  if (statusEl) statusEl.textContent = text;
+}
+</script>

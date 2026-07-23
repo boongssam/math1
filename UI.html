@@ -1,0 +1,536 @@
+<script>
+/**
+ * ===================================================
+ * 도형 탐구 웹앱 - UI 이벤트 모듈 (UI.html)
+ * ===================================================
+ * 마우스/터치/키보드 이벤트 처리, 도구 전환,
+ * PNG 내보내기, 확인 모달 등 UI 관련 기능을 담당합니다.
+ */
+
+// ===== UI 초기화 =====
+/**
+ * 모든 UI 이벤트 리스너를 등록합니다.
+ * DOM이 로드된 후 호출됩니다.
+ */
+function initUI() {
+  const canvas = app.canvas;
+
+  // --- 마우스 이벤트 ---
+  canvas.addEventListener('mousedown', onMouseDown);
+  canvas.addEventListener('mousemove', onMouseMove);
+  canvas.addEventListener('mouseup', onMouseUp);
+  canvas.addEventListener('mouseleave', onMouseLeave);
+
+  // --- 터치 이벤트 (태블릿 지원) ---
+  canvas.addEventListener('touchstart', onTouchStart, { passive: false });
+  canvas.addEventListener('touchmove', onTouchMove, { passive: false });
+  canvas.addEventListener('touchend', onTouchEnd, { passive: false });
+
+  // --- 키보드 이벤트 ---
+  document.addEventListener('keydown', onKeyDown);
+
+  // --- 도구 버튼 이벤트 ---
+  document.querySelectorAll('.tool-btn').forEach(btn => {
+    btn.addEventListener('click', function () {
+      const tool = this.dataset.tool;
+      if (tool) setActiveTool(tool);
+    });
+  });
+
+  // --- 기능 버튼 이벤트 ---
+  var btnUndo = document.getElementById('btnUndo');
+  var btnRedo = document.getElementById('btnRedo');
+  var btnClear = document.getElementById('btnClear');
+  var btnMeasure = document.getElementById('btnMeasure');
+  var btnSave = document.getElementById('btnSave');
+
+  if (btnUndo) btnUndo.addEventListener('click', undo);
+  if (btnRedo) btnRedo.addEventListener('click', redo);
+  if (btnClear) btnClear.addEventListener('click', handleClear);
+  if (btnMeasure) btnMeasure.addEventListener('click', toggleMeasurements);
+  if (btnSave) btnSave.addEventListener('click', exportPNG);
+
+  // --- 2단계: 정다각형 및 복사 버튼 ---
+  var btnRegularPoly = document.getElementById('btnRegularPoly');
+  var btnCopyShape = document.getElementById('btnCopyShape');
+  if (btnRegularPoly) btnRegularPoly.addEventListener('click', showRegularPolygonDialog);
+  if (btnCopyShape) btnCopyShape.addEventListener('click', function() {
+    if (app.selectedShapeId) copyShape(app.selectedShapeId);
+    else setStatus('복사할 도형을 먼저 선택하세요');
+  });
+
+  // --- 3단계: 변환 도구 버튼 (밀기/뒤집기/돌리기) ---
+  // 밀기 버튼
+  document.querySelectorAll('[data-translate]').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      handleTranslateBtn(this.dataset.translate);
+    });
+  });
+
+  // 뒤집기 버튼
+  document.querySelectorAll('[data-reflect]').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      handleReflectBtn(this.dataset.reflect);
+    });
+  });
+
+  // 돌리기 버튼
+  document.querySelectorAll('[data-rotate]').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      handleRotateBtn(parseInt(this.dataset.rotate));
+    });
+  });
+
+  // 잔상 토글 버튼
+  var btnGhost = document.getElementById('btnGhost');
+  if (btnGhost) btnGhost.addEventListener('click', toggleGhosts);
+
+  // 잔상 지우기 버튼
+  var btnClearGhost = document.getElementById('btnClearGhost');
+  if (btnClearGhost) btnClearGhost.addEventListener('click', function() {
+    clearGhostShapes();
+    setStatus('잔상이 모두 지워졌습니다');
+  });
+
+  // 정다각형 모달 확인/취소 버튼
+  var rpConfirm = document.getElementById('rpConfirm');
+  var rpCancel = document.getElementById('rpCancel');
+  if (rpConfirm) rpConfirm.addEventListener('click', handleRegularPolygonConfirm);
+  if (rpCancel) rpCancel.addEventListener('click', hideRegularPolygonDialog);
+
+  // 도구 초기 상태 설정
+  setActiveTool('pointer');
+
+  console.log('✅ UI 이벤트 초기화 완료');
+}
+
+// ===== 마우스 이벤트 처리 =====
+/**
+ * 마우스 좌표를 캔버스 기준 좌표로 변환합니다.
+ * @param {MouseEvent} e - 마우스 이벤트
+ * @return {Object} {x, y} 캔버스 기준 좌표
+ */
+function getCanvasPos(e) {
+  const rect = app.canvas.getBoundingClientRect();
+  return {
+    x: e.clientX - rect.left,
+    y: e.clientY - rect.top
+  };
+}
+
+/**
+ * 마우스 버튼 누르기 이벤트
+ */
+function onMouseDown(e) {
+  e.preventDefault();
+  const pos = getCanvasPos(e);
+  const snapped = snapToGrid(pos.x, pos.y);
+
+  app.mousePos = pos;
+  app.snappedPos = snapped;
+
+  handleToolMouseDown(snapped.x, snapped.y, pos.x, pos.y);
+}
+
+/**
+ * 마우스 이동 이벤트
+ */
+function onMouseMove(e) {
+  const pos = getCanvasPos(e);
+  const snapped = snapToGrid(pos.x, pos.y);
+
+  app.mousePos = pos;
+  app.snappedPos = snapped;
+
+  handleToolMouseMove(snapped.x, snapped.y, pos.x, pos.y);
+  requestRender();
+}
+
+/**
+ * 마우스 버튼 놓기 이벤트
+ */
+function onMouseUp(e) {
+  const pos = getCanvasPos(e);
+  const snapped = snapToGrid(pos.x, pos.y);
+
+  app.mousePos = pos;
+  app.snappedPos = snapped;
+
+  handleToolMouseUp(snapped.x, snapped.y);
+}
+
+/**
+ * 마우스가 캔버스 밖으로 나갈 때
+ */
+function onMouseLeave(e) {
+  if (app.isDragging) {
+    app.isDragging = false;
+    saveHistory();
+  }
+}
+
+// ===== 터치 이벤트 처리 (태블릿 지원) =====
+/**
+ * 터치 시작 이벤트
+ */
+function onTouchStart(e) {
+  e.preventDefault();
+  if (e.touches.length !== 1) return; // 단일 터치만 처리
+
+  const touch = e.touches[0];
+  const fakeEvent = { clientX: touch.clientX, clientY: touch.clientY };
+  const pos = getCanvasPos(fakeEvent);
+  const snapped = snapToGrid(pos.x, pos.y);
+
+  app.mousePos = pos;
+  app.snappedPos = snapped;
+
+  handleToolMouseDown(snapped.x, snapped.y, pos.x, pos.y);
+}
+
+/**
+ * 터치 이동 이벤트
+ */
+function onTouchMove(e) {
+  e.preventDefault();
+  if (e.touches.length !== 1) return;
+
+  const touch = e.touches[0];
+  const fakeEvent = { clientX: touch.clientX, clientY: touch.clientY };
+  const pos = getCanvasPos(fakeEvent);
+  const snapped = snapToGrid(pos.x, pos.y);
+
+  app.mousePos = pos;
+  app.snappedPos = snapped;
+
+  handleToolMouseMove(snapped.x, snapped.y, pos.x, pos.y);
+  requestRender();
+}
+
+/**
+ * 터치 끝 이벤트
+ */
+function onTouchEnd(e) {
+  e.preventDefault();
+  handleToolMouseUp(app.snappedPos.x, app.snappedPos.y);
+}
+
+// ===== 키보드 이벤트 처리 =====
+/**
+ * 키보드 단축키 처리
+ * - Ctrl+Z: 실행 취소
+ * - Ctrl+Y / Ctrl+Shift+Z: 다시 실행
+ * - Delete/Backspace: 선택된 도형 삭제
+ * - ESC: 그리기 취소 또는 선택 해제
+ * - 1~7: 도구 전환 단축키
+ */
+function onKeyDown(e) {
+  // Ctrl+Z: 실행 취소
+  if (e.ctrlKey && e.key === 'z' && !e.shiftKey) {
+    e.preventDefault();
+    undo();
+    return;
+  }
+
+  // Ctrl+Y 또는 Ctrl+Shift+Z: 다시 실행
+  if ((e.ctrlKey && e.key === 'y') || (e.ctrlKey && e.shiftKey && e.key === 'z')) {
+    e.preventDefault();
+    redo();
+    return;
+  }
+
+  // Delete 또는 Backspace: 선택된 도형 삭제
+  if (e.key === 'Delete' || e.key === 'Backspace') {
+    if (app.selectedShapeId) {
+      e.preventDefault();
+      const shape = getShapeById(app.selectedShapeId);
+      if (shape) {
+        const typeName = getShapeTypeName(shape.type);
+        removeShape(app.selectedShapeId);
+        setStatus(typeName + '이(가) 삭제되었습니다');
+      }
+    }
+    return;
+  }
+
+  // ESC: 그리기 취소 또는 선택 해제
+  if (e.key === 'Escape') {
+    if (app.isDrawing) {
+      cancelDrawing();
+    } else {
+      deselectAll();
+      setStatus('도구를 선택하세요');
+    }
+    return;
+  }
+
+  // 숫자 키 단축키: 도구 전환
+  const toolKeys = {
+    '1': 'pointer',
+    '2': 'point',
+    '3': 'segment',
+    '4': 'line',
+    '5': 'polygon',
+    '6': 'circle',
+    '7': 'delete'
+  };
+  if (toolKeys[e.key]) {
+    setActiveTool(toolKeys[e.key]);
+  }
+}
+
+// ===== 도구 전환 =====
+/**
+ * 활성 도구를 변경합니다.
+ * 현재 그리기가 진행 중이면 취소합니다.
+ * @param {string} toolName - 도구 이름
+ */
+function setActiveTool(toolName) {
+  // 진행 중인 그리기 취소
+  if (app.isDrawing) {
+    cancelDrawing();
+  }
+
+  app.activeTool = toolName;
+  app.selectedVertexIdx = -1;
+
+  // 도구 버튼 활성 상태 업데이트
+  document.querySelectorAll('.tool-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.tool === toolName);
+  });
+
+  // 캔버스 커서 변경
+  const cursors = {
+    'pointer': 'default',
+    'point': 'crosshair',
+    'segment': 'crosshair',
+    'line': 'crosshair',
+    'polygon': 'crosshair',
+    'circle': 'crosshair',
+    'delete': 'not-allowed'
+  };
+  app.canvas.style.cursor = cursors[toolName] || 'default';
+
+  // 상태 메시지 업데이트
+  const messages = {
+    'pointer': '도형을 클릭하여 선택하거나 이동하세요',
+    'point': '격자 위에 점을 클릭하세요',
+    'segment': '선분의 시작점을 클릭하세요',
+    'line': '직선이 지나갈 첫 번째 점을 클릭하세요',
+    'polygon': '다각형의 첫 번째 꼭짓점을 클릭하세요',
+    'circle': '원의 중심점을 클릭한 후 드래그하세요',
+    'delete': '삭제할 도형을 클릭하세요'
+  };
+  setStatus(messages[toolName] || '도구를 선택하세요');
+
+  requestRender();
+}
+
+// ===== 기능 버튼 핸들러 =====
+/**
+ * 측정값 표시를 토글합니다 (ON/OFF).
+ */
+function toggleMeasurements() {
+  app.showMeasurements = !app.showMeasurements;
+
+  const btn = document.getElementById('btnMeasure');
+  if (btn) {
+    btn.classList.toggle('active', app.showMeasurements);
+    btn.title = app.showMeasurements ? '측정값 숨기기' : '측정값 표시하기';
+  }
+
+  setStatus(app.showMeasurements ? '측정값 표시 ON' : '측정값 표시 OFF');
+  requestRender();
+}
+
+/**
+ * 초기화 버튼 핸들러
+ * 확인 대화상자를 표시한 후 모든 도형을 삭제합니다.
+ */
+function handleClear() {
+  if (app.shapes.length === 0) {
+    setStatus('삭제할 도형이 없습니다');
+    return;
+  }
+
+  showConfirmDialog(
+    '모든 도형을 삭제할까요?\n이 작업은 되돌릴 수 없습니다.',
+    function () {
+      clearAll();
+    }
+  );
+}
+
+/**
+ * 캔버스를 PNG 이미지로 내보냅니다.
+ * 학생들의 작품을 저장하는 데 사용합니다.
+ */
+function exportPNG() {
+  // 깨끗한 이미지를 위해 선택 해제 후 렌더링
+  const prevSelected = app.selectedShapeId;
+  deselectAll();
+
+  // 측정값 포함 여부는 현재 설정 유지
+  render();
+
+  // 캔버스를 PNG 데이터 URL로 변환
+  const dataURL = app.canvas.toDataURL('image/png');
+
+  // 다운로드 링크 생성 및 클릭
+  const link = document.createElement('a');
+  link.download = '도형_작품_' + getTimestamp() + '.png';
+  link.href = dataURL;
+  link.click();
+
+  // 원래 선택 상태 복원
+  if (prevSelected) selectShape(prevSelected);
+
+  setStatus('이미지가 저장되었습니다!');
+}
+
+/**
+ * 현재 시간 기반 타임스탬프를 생성합니다 (파일명용).
+ * @return {string} YYYYMMDD_HHMMSS 형식
+ */
+function getTimestamp() {
+  const now = new Date();
+  return now.getFullYear() +
+    String(now.getMonth() + 1).padStart(2, '0') +
+    String(now.getDate()).padStart(2, '0') + '_' +
+    String(now.getHours()).padStart(2, '0') +
+    String(now.getMinutes()).padStart(2, '0') +
+    String(now.getSeconds()).padStart(2, '0');
+}
+
+// ===== 확인 대화상자 =====
+/**
+ * 확인/취소 대화상자를 표시합니다.
+ * @param {string} message - 표시할 메시지
+ * @param {Function} onConfirm - 확인 시 실행할 콜백
+ */
+function showConfirmDialog(message, onConfirm) {
+  const overlay = document.getElementById('modalOverlay');
+  const msgEl = document.getElementById('modalMessage');
+  const confirmBtn = document.getElementById('modalConfirm');
+  const cancelBtn = document.getElementById('modalCancel');
+
+  if (!overlay) {
+    // 모달이 없으면 기본 confirm 사용
+    if (confirm(message)) onConfirm();
+    return;
+  }
+
+  msgEl.textContent = message;
+  overlay.classList.add('show');
+
+  // 이벤트 리스너 (일회성)
+  const handleConfirm = () => {
+    overlay.classList.remove('show');
+    confirmBtn.removeEventListener('click', handleConfirm);
+    cancelBtn.removeEventListener('click', handleCancel);
+    onConfirm();
+  };
+
+  const handleCancel = () => {
+    overlay.classList.remove('show');
+    confirmBtn.removeEventListener('click', handleConfirm);
+    cancelBtn.removeEventListener('click', handleCancel);
+  };
+
+  confirmBtn.addEventListener('click', handleConfirm);
+  cancelBtn.addEventListener('click', handleCancel);
+}
+
+// ===== 2단계: 정다각형 대화상자 =====
+
+/**
+ * 정다각형 생성 모달을 표시합니다.
+ */
+function showRegularPolygonDialog() {
+  var modal = document.getElementById('rpModal');
+  if (modal) modal.classList.add('show');
+}
+
+/**
+ * 정다각형 생성 모달을 숨깁니다.
+ */
+function hideRegularPolygonDialog() {
+  var modal = document.getElementById('rpModal');
+  if (modal) modal.classList.remove('show');
+}
+
+/**
+ * 정다각형 생성 확인 버튼 핸들러.
+ * 입력된 변의 수와 크기로 정다각형을 캐버스 중앙에 생성합니다.
+ */
+function handleRegularPolygonConfirm() {
+  var sidesInput = document.getElementById('rpSides');
+  var sizeInput = document.getElementById('rpSize');
+
+  var sides = parseInt(sidesInput.value) || 3;
+  var size = parseInt(sizeInput.value) || 3;
+
+  // 범위 제한
+  sides = Math.max(3, Math.min(12, sides));
+  size = Math.max(1, Math.min(10, size));
+
+  // 캔버스 중앙에 배치
+  var centerX = Math.round(app.canvasRect.width / 2 / app.gridSize) * app.gridSize;
+  var centerY = Math.round(app.canvasRect.height / 2 / app.gridSize) * app.gridSize;
+
+  createRegularPolygon(centerX, centerY, sides, size);
+  hideRegularPolygonDialog();
+}
+
+// ===== 3단계: 변환 도구 핸들러 =====
+
+/**
+ * 밀기(평행이동) 버튼 핸들러.
+ * 선택된 도형을 지정 방향으로 이동합니다.
+ * @param {string} direction - 방향 ('up', 'down', 'left', 'right')
+ */
+function handleTranslateBtn(direction) {
+  if (!app.selectedShapeId) {
+    setStatus('밀기할 도형을 먼저 선택하세요');
+    return;
+  }
+  var stepsInput = document.getElementById('translateSteps');
+  var steps = stepsInput ? parseInt(stepsInput.value) || 1 : 1;
+  translateShape(app.selectedShapeId, direction, steps);
+}
+
+/**
+ * 뒤집기(대칭이동) 버튼 핸들러.
+ * @param {string} axis - 대칭축 ('horizontal' 또는 'vertical')
+ */
+function handleReflectBtn(axis) {
+  if (!app.selectedShapeId) {
+    setStatus('뒤집을 도형을 먼저 선택하세요');
+    return;
+  }
+  reflectShape(app.selectedShapeId, axis);
+}
+
+/**
+ * 돌리기(회전이동) 버튼 핸들러.
+ * @param {number} angle - 회전 각도
+ */
+function handleRotateBtn(angle) {
+  if (!app.selectedShapeId) {
+    setStatus('돌릴 도형을 먼저 선택하세요');
+    return;
+  }
+  rotateShape(app.selectedShapeId, angle);
+}
+
+/**
+ * 잔상 표시를 토글합니다 (ON/OFF).
+ */
+function toggleGhosts() {
+  app.showGhosts = !app.showGhosts;
+  var btn = document.getElementById('btnGhost');
+  if (btn) btn.classList.toggle('active', app.showGhosts);
+  setStatus('잔상 표시 ' + (app.showGhosts ? 'ON' : 'OFF'));
+  if (!app.showGhosts) clearGhostShapes();
+}
+</script>

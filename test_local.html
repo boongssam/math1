@@ -1,0 +1,3414 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="description" content="초등학교 4학년 학생들을 위한 인터랙티브 도형 탐구 웹앱">
+  <title>🔷 도형 탐구 웹앱</title>
+
+  <!-- 한국어 폰트 (Noto Sans KR) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+
+  <style>
+    /* ===== 리셋 및 기본 스타일 ===== */
+    *, *::before, *::after {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 14px;
+      color: #2C3E50;
+      background: #F0F4F8;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* ===== CSS 변수 (디자인 토큰) ===== */
+    :root {
+      --primary: #4A90D9;
+      --primary-hover: #3A7BC8;
+      --primary-light: #E8F1FB;
+      --primary-glow: rgba(74, 144, 217, 0.3);
+      --accent: #FF9500;
+      --accent-light: #FFF3E0;
+      --danger: #FF6B6B;
+      --danger-hover: #E55A5A;
+      --success: #4ECDC4;
+      --bg: #F0F4F8;
+      --surface: #FFFFFF;
+      --surface-alt: #F8FAFE;
+      --text: #2C3E50;
+      --text-light: #7F8C9B;
+      --text-muted: #A0AEC0;
+      --border: #E2E8F0;
+      --shadow-sm: 0 1px 3px rgba(0,0,0,0.06);
+      --shadow-md: 0 4px 12px rgba(0,0,0,0.08);
+      --shadow-lg: 0 8px 24px rgba(0,0,0,0.12);
+      --radius: 12px;
+      --radius-sm: 8px;
+      --radius-xs: 4px;
+      --transition: 0.2s ease;
+      --tool-size: 48px;
+      --header-height: 52px;
+      --footer-height: 48px;
+      --sidebar-width: 68px;
+    }
+
+    /* ===== 전체 레이아웃 ===== */
+    .app-layout {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100vh;
+    }
+
+    /* ===== 상단 헤더 바 ===== */
+    .header {
+      height: var(--header-height);
+      background: linear-gradient(135deg, #4A90D9 0%, #357ABD 100%);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      box-shadow: var(--shadow-md);
+      z-index: 10;
+    }
+
+    .header-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: white;
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: -0.3px;
+    }
+
+    .header-title .logo-icon {
+      width: 28px;
+      height: 28px;
+      background: rgba(255,255,255,0.2);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 6px;
+    }
+
+    /* 헤더 액션 버튼 */
+    .header-btn {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 14px;
+      border: none;
+      border-radius: var(--radius-sm);
+      background: rgba(255,255,255,0.15);
+      color: white;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: var(--transition);
+      backdrop-filter: blur(4px);
+    }
+
+    .header-btn:hover {
+      background: rgba(255,255,255,0.28);
+      transform: translateY(-1px);
+    }
+
+    .header-btn.active {
+      background: rgba(255,255,255,0.3);
+      box-shadow: inset 0 0 0 1.5px rgba(255,255,255,0.4);
+    }
+
+    .header-btn svg {
+      width: 16px;
+      height: 16px;
+      fill: currentColor;
+    }
+
+    /* ===== 메인 컨텐츠 영역 ===== */
+    .main-content {
+      flex: 1;
+      display: flex;
+      overflow: hidden;
+    }
+
+    /* ===== 왼쪽 도구 사이드바 ===== */
+    .sidebar {
+      width: var(--sidebar-width);
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 10px 0;
+      gap: 4px;
+      box-shadow: var(--shadow-sm);
+      z-index: 5;
+      overflow-y: auto;
+    }
+
+    /* 도구 버튼 공통 스타일 */
+    .tool-btn {
+      width: var(--tool-size);
+      height: var(--tool-size);
+      border: none;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      color: var(--text-light);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      transition: var(--transition);
+      position: relative;
+      font-family: inherit;
+    }
+
+    .tool-btn:hover {
+      background: var(--primary-light);
+      color: var(--primary);
+      transform: scale(1.05);
+    }
+
+    .tool-btn.active {
+      background: var(--primary);
+      color: white;
+      box-shadow: 0 2px 8px var(--primary-glow);
+    }
+
+    .tool-btn svg {
+      width: 20px;
+      height: 20px;
+      fill: currentColor;
+      flex-shrink: 0;
+    }
+
+    .tool-btn .tool-label {
+      font-size: 9px;
+      font-weight: 500;
+      letter-spacing: -0.5px;
+      line-height: 1;
+    }
+
+    /* 도구 그룹 구분선 */
+    .tool-divider {
+      width: 36px;
+      height: 1px;
+      background: var(--border);
+      margin: 4px 0;
+    }
+
+    /* 도구 툴팁 */
+    .tool-btn::after {
+      content: attr(data-tooltip);
+      position: absolute;
+      left: calc(100% + 8px);
+      top: 50%;
+      transform: translateY(-50%);
+      background: var(--text);
+      color: white;
+      padding: 5px 10px;
+      border-radius: var(--radius-xs);
+      font-size: 12px;
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.15s;
+      z-index: 100;
+    }
+
+    .tool-btn:hover::after {
+      opacity: 1;
+    }
+
+    /* ===== 캔버스 컨테이너 ===== */
+    .canvas-container {
+      flex: 1;
+      position: relative;
+      background: var(--surface);
+      overflow: hidden;
+    }
+
+    #mainCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      background: white;
+    }
+
+    /* ===== 하단 상태 바 ===== */
+    .footer {
+      height: var(--footer-height);
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      padding: 0 12px;
+      gap: 8px;
+      box-shadow: 0 -1px 3px rgba(0,0,0,0.04);
+      z-index: 5;
+    }
+
+    /* 하단 버튼 그룹 */
+    .footer-actions {
+      display: flex;
+      gap: 4px;
+    }
+
+    .footer-btn {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 14px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: var(--transition);
+    }
+
+    .footer-btn:hover {
+      background: var(--primary-light);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .footer-btn.disabled {
+      opacity: 0.4;
+      pointer-events: none;
+    }
+
+    .footer-btn.danger:hover {
+      background: #FFF0F0;
+      border-color: var(--danger);
+      color: var(--danger);
+    }
+
+    .footer-btn svg {
+      width: 14px;
+      height: 14px;
+      fill: currentColor;
+    }
+
+    /* 구분선 */
+    .footer-divider {
+      width: 1px;
+      height: 24px;
+      background: var(--border);
+      margin: 0 4px;
+    }
+
+    /* 상태 텍스트 */
+    .status-text {
+      flex: 1;
+      text-align: right;
+      color: var(--text-light);
+      font-size: 12px;
+      padding-right: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* ===== 확인 모달 ===== */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.4);
+      backdrop-filter: blur(4px);
+      z-index: 1000;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .modal-overlay.show {
+      display: flex;
+    }
+
+    .modal-box {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 28px 32px;
+      max-width: 360px;
+      width: 90%;
+      box-shadow: var(--shadow-lg);
+      text-align: center;
+      animation: modalIn 0.25s ease;
+    }
+
+    @keyframes modalIn {
+      from { transform: scale(0.9); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+
+    .modal-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: #FFF0F0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 16px;
+      font-size: 24px;
+    }
+
+    .modal-message {
+      font-size: 14px;
+      color: var(--text);
+      line-height: 1.6;
+      margin-bottom: 24px;
+      white-space: pre-line;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+    }
+
+    .modal-btn {
+      padding: 10px 28px;
+      border: none;
+      border-radius: var(--radius-sm);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: var(--transition);
+    }
+
+    .modal-btn.confirm {
+      background: var(--danger);
+      color: white;
+    }
+
+    .modal-btn.confirm:hover {
+      background: var(--danger-hover);
+    }
+
+    .modal-btn.cancel {
+      background: var(--surface-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .modal-btn.cancel:hover {
+      background: var(--border);
+    }
+
+    /* ===== 2단계: 속성 패널 (도형 정보 표시) ===== */
+    .properties-panel {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      width: 200px;
+      max-height: calc(100% - 80px);
+      background: var(--surface);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-lg);
+      overflow-y: auto;
+      z-index: 20;
+      animation: slideIn 0.2s ease;
+    }
+    .properties-panel.hidden { display: none; }
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateX(10px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+    .props-header {
+      padding: 10px 14px;
+      font-weight: 700;
+      font-size: 13px;
+      color: var(--text);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .props-header .icon { font-size: 14px; }
+    .props-body { padding: 8px 12px 12px; }
+    .prop-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 3px 0;
+      font-size: 12px;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .prop-label { color: var(--text-light); }
+    .prop-value { color: var(--text); font-weight: 600; }
+    .prop-value.highlight {
+      color: var(--primary);
+      font-weight: 700;
+      font-size: 13px;
+    }
+    .prop-badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 12px;
+      color: white;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .prop-badge-sm {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 8px;
+      color: white;
+      font-size: 10px;
+      font-weight: 600;
+      margin-left: 4px;
+    }
+    .prop-section {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-top: 8px;
+      margin-bottom: 2px;
+    }
+    .prop-divider {
+      height: 1px;
+      background: var(--border);
+      margin: 8px 0;
+    }
+
+    /* ===== 3단계: 변환 패널 (밀기/뒤집기/돌리기) ===== */
+    .transform-panel {
+      position: absolute;
+      bottom: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--surface);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-lg);
+      padding: 10px 16px;
+      z-index: 20;
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: center;
+      animation: slideUp 0.2s ease;
+      max-width: 95%;
+    }
+    .transform-panel.hidden { display: none; }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateX(-50%) translateY(10px); }
+      to { opacity: 1; transform: translateX(-50%) translateY(0); }
+    }
+    .tf-group {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .tf-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-light);
+      min-width: 32px;
+    }
+    .tf-btn {
+      width: 34px;
+      height: 30px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--surface);
+      color: var(--text);
+      font-size: 14px;
+      font-family: inherit;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: var(--transition);
+    }
+    .tf-btn:hover {
+      background: var(--primary-light);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+    .tf-btn.text-btn {
+      width: auto;
+      padding: 0 8px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .tf-btn.active {
+      background: var(--primary);
+      color: white;
+      border-color: var(--primary);
+    }
+    .tf-select {
+      height: 30px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0 6px;
+      font-family: inherit;
+      font-size: 11px;
+      color: var(--text);
+      background: var(--surface);
+      cursor: pointer;
+    }
+    .tf-divider {
+      width: 1px;
+      height: 24px;
+      background: var(--border);
+    }
+
+    /* ===== 정다각형 모달 ===== */
+    .rp-modal { display: none; }
+    .rp-modal.show { display: flex; }
+    .rp-body {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      text-align: left;
+    }
+    .rp-field {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .rp-field label {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text);
+    }
+    .rp-field input {
+      width: 80px;
+      height: 36px;
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 0 10px;
+      font-family: inherit;
+      font-size: 16px;
+      font-weight: 600;
+      text-align: center;
+      color: var(--primary);
+      outline: none;
+      transition: var(--transition);
+    }
+    .rp-field input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px var(--primary-glow);
+    }
+
+    /* 사이드바 액션 버튼 (도구가 아닌 기능 버튼) */
+    .action-btn {
+      background: var(--surface-alt) !important;
+      border: 1px solid var(--border) !important;
+    }
+    .action-btn:hover {
+      background: var(--primary-light) !important;
+      border-color: var(--primary) !important;
+    }
+
+    /* ===== 반응형 (모바일/태블릿) ===== */
+    @media (max-width: 768px) {
+      :root {
+        --sidebar-width: 56px;
+        --tool-size: 42px;
+        --header-height: 46px;
+        --footer-height: 42px;
+      }
+      .header-title { font-size: 14px; }
+      .header-btn span { display: none; }
+      .tool-btn .tool-label { display: none; }
+      .tool-btn::after { display: none; }
+      .properties-panel { width: 170px; }
+      .transform-panel { gap: 6px; padding: 8px 10px; }
+      .tf-label { display: none; }
+    }
+  </style>
+</head>
+
+<body>
+  <!-- ===== 앱 전체 레이아웃 ===== -->
+  <div class="app-layout">
+
+    <!-- ===== 상단 헤더 ===== -->
+    <header class="header">
+      <div class="header-title">
+        <div class="logo-icon">◇</div>
+        <span>도형 탐구</span>
+      </div>
+      <div class="header-actions">
+        <!-- 측정값 ON/OFF 버튼 -->
+        <button id="btnMeasure" class="header-btn active" title="측정값 표시/숨기기">
+          <svg viewBox="0 0 24 24"><path d="M21 6H3a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h18a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1zM4 16V8h1v3h1V8h1v5h1V8h1v3h1V8h1v5h1V8h1v3h1V8h1v5h1V8h1v3h1V8h1v8H4z"/></svg>
+          <span>측정</span>
+        </button>
+        <!-- PNG 저장 버튼 -->
+        <button id="btnSave" class="header-btn" title="이미지로 저장하기">
+          <svg viewBox="0 0 24 24"><path d="M19 12v7H5v-7H3v7c0 1.1.9 2 2 2h14a2 2 0 0 0 2-2v-7h-2zm-6 .67l2.59-2.58L17 11.5l-5 5-5-5 1.41-1.41L11 12.67V3h2v9.67z"/></svg>
+          <span>저장</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- ===== 메인 영역 (사이드바 + 캔버스) ===== -->
+    <div class="main-content">
+
+      <!-- ===== 왼쪽 도구 사이드바 ===== -->
+      <aside class="sidebar">
+        <!-- 선택/이동 도구 -->
+        <button class="tool-btn" data-tool="pointer" data-tooltip="선택/이동 (1)">
+          <svg viewBox="0 0 24 24"><path d="M7 2l12 11.2-5.8.5 3.3 7.3-2.2 1-3.2-7.4L7 18.5z"/></svg>
+          <span class="tool-label">선택</span>
+        </button>
+
+        <div class="tool-divider"></div>
+
+        <!-- 점 그리기 -->
+        <button class="tool-btn" data-tool="point" data-tooltip="점 찍기 (2)">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/></svg>
+          <span class="tool-label">점</span>
+        </button>
+
+        <!-- 선분 그리기 -->
+        <button class="tool-btn" data-tool="segment" data-tooltip="선분 그리기 (3)">
+          <svg viewBox="0 0 24 24"><line x1="4" y1="20" x2="20" y2="4" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" fill="none"/><circle cx="4" cy="20" r="2.5"/><circle cx="20" cy="4" r="2.5"/></svg>
+          <span class="tool-label">선분</span>
+        </button>
+
+        <!-- 직선 그리기 -->
+        <button class="tool-btn" data-tool="line" data-tooltip="직선 그리기 (4)">
+          <svg viewBox="0 0 24 24"><line x1="1" y1="23" x2="23" y2="1" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-dasharray="4 3" fill="none"/><circle cx="8" cy="16" r="2"/><circle cx="16" cy="8" r="2"/></svg>
+          <span class="tool-label">직선</span>
+        </button>
+
+        <div class="tool-divider"></div>
+
+        <!-- 다각형 그리기 -->
+        <button class="tool-btn" data-tool="polygon" data-tooltip="다각형 그리기 (5)">
+          <svg viewBox="0 0 24 24"><polygon points="12,3 21,10 18,20 6,20 3,10" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+          <span class="tool-label">다각형</span>
+        </button>
+
+        <!-- 원 그리기 -->
+        <button class="tool-btn" data-tool="circle" data-tooltip="원 그리기 (6)">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="1.5"/></svg>
+          <span class="tool-label">원</span>
+        </button>
+
+        <div class="tool-divider"></div>
+
+        <!-- 삭제 도구 -->
+        <button class="tool-btn" data-tool="delete" data-tooltip="삭제하기 (7)">
+          <svg viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V7H6v12zM8 9h8v10H8V9zm7.5-5l-1-1h-5l-1 1H5v2h14V4h-3.5z"/></svg>
+          <span class="tool-label">삭제</span>
+        </button>
+
+        <div class="tool-divider"></div>
+
+        <!-- 정다각형 자동 생성 (2단계) -->
+        <button class="tool-btn action-btn" id="btnRegularPoly" data-tooltip="정다각형 만들기">
+          <svg viewBox="0 0 24 24"><polygon points="12,2 22,9 19,20 5,20 2,9" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg>
+          <span class="tool-label">정다각형</span>
+        </button>
+
+        <!-- 복사 (2단계) -->
+        <button class="tool-btn action-btn" id="btnCopyShape" data-tooltip="도형 복사">
+          <svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+          <span class="tool-label">복사</span>
+        </button>
+      </aside>
+
+      <!-- ===== 캔버스 영역 ===== -->
+      <div class="canvas-container" id="canvasContainer">
+        <canvas id="mainCanvas"></canvas>
+
+        <!-- 2단계: 도형 속성 패널 (선택 시 표시) -->
+        <div id="propertiesPanel" class="properties-panel hidden">
+          <div class="props-header">
+            <span class="icon">📊</span> 도형 정보
+          </div>
+          <div class="props-body" id="propsContent"></div>
+        </div>
+
+        <!-- 3단계: 변환 컨트롤 패널 (선택 시 표시) -->
+        <div id="transformPanel" class="transform-panel hidden">
+          <!-- 밀기 -->
+          <div class="tf-group">
+            <span class="tf-label">밀기</span>
+            <button class="tf-btn" data-translate="up" title="위로 밀기">↑</button>
+            <button class="tf-btn" data-translate="down" title="아래로 밀기">↓</button>
+            <button class="tf-btn" data-translate="left" title="왼쪽으로 밀기">←</button>
+            <button class="tf-btn" data-translate="right" title="오른쪽으로 밀기">→</button>
+            <select id="translateSteps" class="tf-select" title="이동 칸수">
+              <option value="1">1칸</option>
+              <option value="2">2칸</option>
+              <option value="3">3칸</option>
+              <option value="5">5칸</option>
+            </select>
+          </div>
+
+          <div class="tf-divider"></div>
+
+          <!-- 뒤집기 -->
+          <div class="tf-group">
+            <span class="tf-label">뒤집기</span>
+            <button class="tf-btn text-btn" data-reflect="horizontal" title="좌우 뒤집기">↔ 좌우</button>
+            <button class="tf-btn text-btn" data-reflect="vertical" title="상하 뒤집기">↕ 상하</button>
+          </div>
+
+          <div class="tf-divider"></div>
+
+          <!-- 돌리기 -->
+          <div class="tf-group">
+            <span class="tf-label">돌리기</span>
+            <button class="tf-btn text-btn" data-rotate="-90" title="반시계 90°">↺90°</button>
+            <button class="tf-btn text-btn" data-rotate="90" title="시계 90°">↻90°</button>
+            <button class="tf-btn text-btn" data-rotate="180" title="180°">180°</button>
+          </div>
+
+          <div class="tf-divider"></div>
+
+          <!-- 잔상 토글 -->
+          <div class="tf-group">
+            <button class="tf-btn text-btn active" id="btnGhost" title="잔상 표시 ON/OFF">👻 잔상</button>
+            <button class="tf-btn text-btn" id="btnClearGhost" title="잔상 지우기">🧹 지우기</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== 하단 상태 바 ===== -->
+    <footer class="footer">
+      <div class="footer-actions">
+        <!-- 실행 취소 -->
+        <button id="btnUndo" class="footer-btn disabled" title="실행 취소 (Ctrl+Z)">
+          <svg viewBox="0 0 24 24"><path d="M12.5 8c-2.65 0-5.05 1.04-6.83 2.73L3 8v9h9l-2.83-2.83A7.95 7.95 0 0 1 12.5 10c3.13 0 5.83 1.81 7.15 4.43l1.85-.93A9.97 9.97 0 0 0 12.5 8z"/></svg>
+          <span>취소</span>
+        </button>
+        <!-- 다시 실행 -->
+        <button id="btnRedo" class="footer-btn disabled" title="다시 실행 (Ctrl+Y)">
+          <svg viewBox="0 0 24 24"><path d="M18.4 10.6C16.55 8.99 14.15 8 11.5 8c-4.16 0-7.74 2.42-9.44 5.93l1.85.93A8.05 8.05 0 0 1 11.5 10c2.33 0 4.45.94 5.97 2.47L14.5 15.5h7v-7l-3.1 2.1z"/></svg>
+          <span>다시</span>
+        </button>
+
+        <div class="footer-divider"></div>
+
+        <!-- 전체 초기화 -->
+        <button id="btnClear" class="footer-btn danger" title="모든 도형 삭제">
+          <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm5 13.59L15.59 17 12 13.41 8.41 17 7 15.59 10.59 12 7 8.41 8.41 7 12 10.59 15.59 7 17 8.41 13.41 12 17 15.59z"/></svg>
+          <span>초기화</span>
+        </button>
+      </div>
+
+      <!-- 상태 메시지 -->
+      <div id="statusText" class="status-text">도구를 선택하세요</div>
+    </footer>
+  </div>
+
+  <!-- ===== 확인 모달 ===== -->
+  <div id="modalOverlay" class="modal-overlay">
+    <div class="modal-box">
+      <div class="modal-icon">⚠️</div>
+      <div id="modalMessage" class="modal-message"></div>
+      <div class="modal-actions">
+        <button id="modalCancel" class="modal-btn cancel">취소</button>
+        <button id="modalConfirm" class="modal-btn confirm">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 정다각형 생성 모달 (2단계) ===== -->
+  <div id="rpModal" class="modal-overlay rp-modal">
+    <div class="modal-box">
+      <div class="modal-icon" style="background:#E8F1FB">⬡</div>
+      <div style="font-weight:700; font-size:16px; margin-bottom:16px;">정다각형 만들기</div>
+      <div class="rp-body">
+        <div class="rp-field">
+          <label for="rpSides">변의 수</label>
+          <input type="number" id="rpSides" min="3" max="12" value="6">
+        </div>
+        <div class="rp-field">
+          <label for="rpSize">크기 (칸)</label>
+          <input type="number" id="rpSize" min="1" max="10" value="4">
+        </div>
+      </div>
+      <div class="modal-actions" style="margin-top:20px">
+        <button id="rpCancel" class="modal-btn cancel">취소</button>
+        <button id="rpConfirm" class="modal-btn confirm" style="background:var(--primary)">만들기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== JavaScript 모듈 포함 ===== -->
+  <!-- 
+    GAS에서는 아래 템플릿 구문으로 다른 HTML 파일을 포함합니다.
+    로컬 테스트 시에는 수동으로 해당 파일의 <script> 내용을 여기에 붙여넣으세요.
+  -->
+  <script>
+/**
+ * ===================================================
+ * 도형 탐구 웹앱 - 핵심 엔진 (App.html)
+ * ===================================================
+ * 캔버스 초기화, 격자(Grid) 시스템, 도형 데이터 관리,
+ * 렌더링 엔진, Undo/Redo, 선택/이동 기능을 담당합니다.
+ */
+
+// ===== 전역 상태 관리 객체 =====
+// 앱의 모든 상태를 하나의 객체로 관리합니다.
+const app = {
+  canvas: null,           // 캔버스 DOM 요소
+  ctx: null,              // 캔버스 2D 컨텍스트
+  gridSize: 30,           // 격자 간격 (픽셀 단위)
+  shapes: [],             // 모든 도형 배열
+  selectedShapeId: null,  // 현재 선택된 도형 ID
+  selectedVertexIdx: -1,  // 선택된 꼭짓점 인덱스 (-1이면 없음)
+  activeTool: 'pointer',  // 현재 활성화된 도구 이름
+  isDrawing: false,       // 그리기 진행 중 여부
+  tempPoints: [],         // 그리기 중인 임시 꼭짓점들
+  history: [],            // Undo 히스토리 스택
+  historyIndex: -1,       // 현재 히스토리 위치
+  maxHistory: 50,         // 최대 히스토리 저장 개수
+  showMeasurements: true, // 측정값 표시 여부
+  mousePos: { x: 0, y: 0 },    // 현재 마우스 실제 위치
+  snappedPos: { x: 0, y: 0 },  // 격자에 스냅된 마우스 위치
+  isDragging: false,      // 도형/꼭짓점 드래그 중 여부
+  dragOffset: { x: 0, y: 0 },  // 드래그 시작 오프셋
+  nextId: 1,              // 다음 도형 ID 번호
+  statusText: '도구를 선택하세요',  // 하단 상태바 텍스트
+  ghostShapes: [],        // 잔상 도형 (3단계에서 사용)
+  isAnimating: false,     // 변환 애니메이션 진행 중 여부
+  showGhosts: true,       // 잔상(변환 전 위치) 표시 여부
+  needsRender: true,      // 렌더링 필요 여부 (최적화)
+  canvasRect: null,       // 캔버스 위치/크기 정보
+  colors: {               // 도형 색상 팔레트
+    default: '#4A90D9',
+    selected: '#FF6B6B',
+    preview: '#7BB3E8',
+    ghost: 'rgba(74, 144, 217, 0.2)',
+    rightAngle: '#FF9500',
+    measurement: '#2C3E50',
+    fill: 'rgba(74, 144, 217, 0.12)',
+    fillSelected: 'rgba(255, 107, 107, 0.12)',
+    vertex: '#FFFFFF',
+    vertexStroke: '#4A90D9',
+    vertexSelected: '#FF6B6B',
+    grid: '#DCE6F0',
+    gridDot: '#B0C4DE',
+    snapDot: '#4A90D9'
+  }
+};
+
+// ===== 캔버스 초기화 =====
+/**
+ * 캔버스를 초기화하고 렌더링 루프를 시작합니다.
+ * 고해상도(Retina) 디스플레이를 지원합니다.
+ */
+function initApp() {
+  app.canvas = document.getElementById('mainCanvas');
+  app.ctx = app.canvas.getContext('2d');
+
+  // 캔버스 크기를 컨테이너에 맞게 조절
+  resizeCanvas();
+
+  // 초기 히스토리 저장 (빈 상태)
+  saveHistory();
+
+  // 렌더링 루프 시작
+  requestAnimationFrame(renderLoop);
+
+  // 윈도우 크기 변경 시 캔버스 재조정
+  window.addEventListener('resize', resizeCanvas);
+
+  console.log('✅ 도형 탐구 앱 초기화 완료');
+}
+
+/**
+ * 캔버스 크기를 컨테이너에 맞게 조절합니다.
+ * 고해상도(Retina) 디스플레이를 지원하기 위해
+ * devicePixelRatio를 고려합니다.
+ */
+function resizeCanvas() {
+  const container = document.getElementById('canvasContainer');
+  const dpr = window.devicePixelRatio || 1;
+  const rect = container.getBoundingClientRect();
+
+  // 캔버스 실제 픽셀 크기 (고해상도 지원)
+  app.canvas.width = rect.width * dpr;
+  app.canvas.height = rect.height * dpr;
+
+  // CSS 표시 크기
+  app.canvas.style.width = rect.width + 'px';
+  app.canvas.style.height = rect.height + 'px';
+
+  // 컨텍스트 스케일 조정
+  app.ctx.scale(dpr, dpr);
+
+  // 캔버스 위치 정보 캐시
+  app.canvasRect = rect;
+
+  // 다시 그리기 요청
+  requestRender();
+}
+
+// ===== 격자(Grid) 시스템 =====
+/**
+ * 모눈종이 격자를 그립니다.
+ * - 연한 격자선 (가로/세로)
+ * - 격자 교차점에 점 표시
+ * - 현재 스냅 위치에 강조 점 표시
+ */
+function drawGrid() {
+  const ctx = app.ctx;
+  const w = app.canvasRect.width;
+  const h = app.canvasRect.height;
+  const gs = app.gridSize;
+
+  // --- 격자선 그리기 ---
+  ctx.strokeStyle = app.colors.grid;
+  ctx.lineWidth = 0.5;
+  ctx.beginPath();
+
+  // 세로선
+  for (let x = gs; x < w; x += gs) {
+    ctx.moveTo(x + 0.5, 0);
+    ctx.lineTo(x + 0.5, h);
+  }
+  // 가로선
+  for (let y = gs; y < h; y += gs) {
+    ctx.moveTo(0, y + 0.5);
+    ctx.lineTo(w, y + 0.5);
+  }
+  ctx.stroke();
+
+  // --- 격자 교차점에 점 그리기 ---
+  ctx.fillStyle = app.colors.gridDot;
+  for (let x = gs; x < w; x += gs) {
+    for (let y = gs; y < h; y += gs) {
+      ctx.beginPath();
+      ctx.arc(x, y, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // --- 현재 스냅 위치 강조 표시 ---
+  if (app.activeTool !== 'pointer' && app.activeTool !== 'delete') {
+    ctx.fillStyle = app.colors.snapDot;
+    ctx.globalAlpha = 0.5;
+    ctx.beginPath();
+    ctx.arc(app.snappedPos.x, app.snappedPos.y, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1.0;
+  }
+}
+
+/**
+ * 주어진 좌표를 가장 가까운 격자점으로 스냅합니다.
+ * 학생들이 정확한 위치에 점을 쉽게 찍을 수 있도록 합니다.
+ * @param {number} x - 원래 x 좌표
+ * @param {number} y - 원래 y 좌표
+ * @return {Object} {x, y} 스냅된 좌표
+ */
+function snapToGrid(x, y) {
+  const gs = app.gridSize;
+  return {
+    x: Math.round(x / gs) * gs,
+    y: Math.round(y / gs) * gs
+  };
+}
+
+// ===== 도형 데이터 관리 =====
+/**
+ * 고유한 도형 ID를 생성합니다.
+ * @return {string} 고유 ID (예: 'shape_001')
+ */
+function generateId() {
+  return 'shape_' + String(app.nextId++).padStart(3, '0');
+}
+
+/**
+ * 새로운 도형을 추가합니다.
+ * @param {Object} shape - 도형 객체
+ * @return {Object} 추가된 도형 객체
+ */
+function addShape(shape) {
+  if (!shape.id) shape.id = generateId();
+  if (!shape.color) shape.color = app.colors.default;
+  if (!shape.fillColor && (shape.type === 'polygon' || shape.type === 'circle')) {
+    shape.fillColor = app.colors.fill;
+  }
+  shape.selected = false;
+  app.shapes.push(shape);
+  saveHistory();
+  requestRender();
+  return shape;
+}
+
+/**
+ * ID로 도형을 찾습니다.
+ * @param {string} id - 도형 ID
+ * @return {Object|null} 찾은 도형 또는 null
+ */
+function getShapeById(id) {
+  return app.shapes.find(s => s.id === id) || null;
+}
+
+/**
+ * ID로 도형을 삭제합니다.
+ * @param {string} id - 삭제할 도형 ID
+ */
+function removeShape(id) {
+  const idx = app.shapes.findIndex(s => s.id === id);
+  if (idx !== -1) {
+    app.shapes.splice(idx, 1);
+    if (app.selectedShapeId === id) {
+      app.selectedShapeId = null;
+      app.selectedVertexIdx = -1;
+    }
+    saveHistory();
+    requestRender();
+  }
+}
+
+/**
+ * 도형을 선택합니다.
+ * @param {string} id - 선택할 도형 ID (null이면 선택 해제)
+ */
+function selectShape(id) {
+  // 기존 선택 해제
+  app.shapes.forEach(s => s.selected = false);
+  app.selectedShapeId = id;
+  app.selectedVertexIdx = -1;
+
+  if (id) {
+    const shape = getShapeById(id);
+    if (shape) shape.selected = true;
+  }
+  // 속성 패널 업데이트 (2단계 분류/탐구용)
+  if (typeof updatePropertiesPanel === 'function') {
+    updatePropertiesPanel(id);
+  }
+  requestRender();
+}
+
+/**
+ * 모든 도형의 선택을 해제합니다.
+ */
+function deselectAll() {
+  selectShape(null);
+}
+
+/**
+ * 모든 도형을 삭제하고 초기 상태로 복원합니다.
+ */
+function clearAll() {
+  app.shapes = [];
+  app.ghostShapes = [];
+  app.selectedShapeId = null;
+  app.selectedVertexIdx = -1;
+  app.isDrawing = false;
+  app.tempPoints = [];
+  app.history = [];
+  app.historyIndex = -1;
+  saveHistory();
+  setStatus('모든 도형이 삭제되었습니다');
+  requestRender();
+}
+
+// ===== Undo/Redo 시스템 =====
+/**
+ * 현재 도형 상태를 히스토리에 저장합니다.
+ * 깊은 복사(deep copy)를 사용하여 이전 상태를 보존합니다.
+ */
+function saveHistory() {
+  // 현재 위치 이후의 히스토리 제거 (새 분기 시작)
+  if (app.historyIndex < app.history.length - 1) {
+    app.history = app.history.slice(0, app.historyIndex + 1);
+  }
+
+  // 현재 상태의 깊은 복사본 저장
+  const snapshot = JSON.parse(JSON.stringify(app.shapes));
+  app.history.push(snapshot);
+
+  // 최대 히스토리 개수 제한
+  if (app.history.length > app.maxHistory) {
+    app.history.shift();
+  }
+
+  app.historyIndex = app.history.length - 1;
+  updateUndoRedoButtons();
+}
+
+/**
+ * 마지막 작업을 취소합니다 (Undo).
+ */
+function undo() {
+  if (app.historyIndex > 0) {
+    app.historyIndex--;
+    app.shapes = JSON.parse(JSON.stringify(app.history[app.historyIndex]));
+    app.selectedShapeId = null;
+    app.selectedVertexIdx = -1;
+    app.isDrawing = false;
+    app.tempPoints = [];
+    setStatus('실행 취소 완료');
+    updateUndoRedoButtons();
+    requestRender();
+  }
+}
+
+/**
+ * 취소한 작업을 다시 실행합니다 (Redo).
+ */
+function redo() {
+  if (app.historyIndex < app.history.length - 1) {
+    app.historyIndex++;
+    app.shapes = JSON.parse(JSON.stringify(app.history[app.historyIndex]));
+    app.selectedShapeId = null;
+    app.selectedVertexIdx = -1;
+    app.isDrawing = false;
+    app.tempPoints = [];
+    setStatus('다시 실행 완료');
+    updateUndoRedoButtons();
+    requestRender();
+  }
+}
+
+/**
+ * Undo/Redo 버튼의 활성/비활성 상태를 업데이트합니다.
+ */
+function updateUndoRedoButtons() {
+  const undoBtn = document.getElementById('btnUndo');
+  const redoBtn = document.getElementById('btnRedo');
+  if (undoBtn) undoBtn.classList.toggle('disabled', app.historyIndex <= 0);
+  if (redoBtn) redoBtn.classList.toggle('disabled', app.historyIndex >= app.history.length - 1);
+}
+
+// ===== 충돌 판정 (Hit Testing) =====
+/**
+ * 클릭 위치에 있는 도형을 찾습니다.
+ * 가장 위에 그려진(배열 뒤쪽) 도형을 우선 반환합니다.
+ * @param {number} x - 클릭 x 좌표
+ * @param {number} y - 클릭 y 좌표
+ * @return {Object|null} 찾은 도형 또는 null
+ */
+function hitTestShape(x, y) {
+  const hitRadius = 10; // 클릭 감지 반경
+
+  // 뒤에서부터 탐색 (위에 그려진 도형 우선)
+  for (let i = app.shapes.length - 1; i >= 0; i--) {
+    const shape = app.shapes[i];
+
+    switch (shape.type) {
+      case 'point':
+        if (distanceBetween({ x, y }, shape.points[0]) < hitRadius) return shape;
+        break;
+
+      case 'segment':
+        if (distToSegment({ x, y }, shape.points[0], shape.points[1]) < hitRadius) return shape;
+        break;
+
+      case 'line':
+        if (distToLine({ x, y }, shape.points[0], shape.points[1]) < hitRadius) return shape;
+        break;
+
+      case 'polygon':
+        // 다각형 내부 또는 변 위에 있는지 확인
+        if (pointInPolygon({ x, y }, shape.points)) return shape;
+        for (let j = 0; j < shape.points.length; j++) {
+          const next = (j + 1) % shape.points.length;
+          if (distToSegment({ x, y }, shape.points[j], shape.points[next]) < hitRadius) return shape;
+        }
+        break;
+
+      case 'circle':
+        const dist = distanceBetween({ x, y }, shape.points[0]);
+        if (Math.abs(dist - shape.radius) < hitRadius || dist < shape.radius) return shape;
+        break;
+    }
+  }
+  return null;
+}
+
+/**
+ * 클릭 위치에 있는 꼭짓점을 찾습니다.
+ * @param {number} x - 클릭 x 좌표
+ * @param {number} y - 클릭 y 좌표
+ * @return {Object|null} {shape, vertexIndex} 또는 null
+ */
+function hitTestVertex(x, y) {
+  const hitRadius = 12;
+
+  for (let i = app.shapes.length - 1; i >= 0; i--) {
+    const shape = app.shapes[i];
+    if (!shape.selected) continue; // 선택된 도형의 꼭짓점만 검사
+
+    for (let j = 0; j < shape.points.length; j++) {
+      if (distanceBetween({ x, y }, shape.points[j]) < hitRadius) {
+        return { shape: shape, vertexIndex: j };
+      }
+    }
+  }
+  return null;
+}
+
+// ===== 수학 유틸리티 함수 =====
+/**
+ * 두 점 사이의 거리를 계산합니다.
+ * @param {Object} p1 - 첫 번째 점 {x, y}
+ * @param {Object} p2 - 두 번째 점 {x, y}
+ * @return {number} 거리 (픽셀)
+ */
+function distanceBetween(p1, p2) {
+  const dx = p2.x - p1.x;
+  const dy = p2.y - p1.y;
+  return Math.sqrt(dx * dx + dy * dy);
+}
+
+/**
+ * 두 점 사이의 거리를 격자 단위로 계산합니다.
+ * @param {Object} p1 - 첫 번째 점 {x, y}
+ * @param {Object} p2 - 두 번째 점 {x, y}
+ * @return {number} 거리 (격자 단위, 소수점 1자리)
+ */
+function distanceInGrid(p1, p2) {
+  const px = distanceBetween(p1, p2);
+  return Math.round((px / app.gridSize) * 10) / 10;
+}
+
+/**
+ * 점에서 선분까지의 최단 거리를 계산합니다.
+ * @param {Object} p - 점 {x, y}
+ * @param {Object} v - 선분 시작점 {x, y}
+ * @param {Object} w - 선분 끝점 {x, y}
+ * @return {number} 최단 거리 (픽셀)
+ */
+function distToSegment(p, v, w) {
+  const l2 = (w.x - v.x) ** 2 + (w.y - v.y) ** 2;
+  if (l2 === 0) return distanceBetween(p, v);
+  let t = ((p.x - v.x) * (w.x - v.x) + (p.y - v.y) * (w.y - v.y)) / l2;
+  t = Math.max(0, Math.min(1, t));
+  const proj = { x: v.x + t * (w.x - v.x), y: v.y + t * (w.y - v.y) };
+  return distanceBetween(p, proj);
+}
+
+/**
+ * 점에서 직선(무한 연장)까지의 최단 거리를 계산합니다.
+ * @param {Object} p - 점 {x, y}
+ * @param {Object} v - 직선 위의 점1 {x, y}
+ * @param {Object} w - 직선 위의 점2 {x, y}
+ * @return {number} 최단 거리 (픽셀)
+ */
+function distToLine(p, v, w) {
+  const dx = w.x - v.x;
+  const dy = w.y - v.y;
+  const len = Math.sqrt(dx * dx + dy * dy);
+  if (len === 0) return distanceBetween(p, v);
+  return Math.abs((p.x - v.x) * dy - (p.y - v.y) * dx) / len;
+}
+
+/**
+ * 점이 다각형 내부에 있는지 판정합니다 (Ray Casting 알고리즘).
+ * @param {Object} point - 점 {x, y}
+ * @param {Array} polygon - 다각형 꼭짓점 배열 [{x, y}, ...]
+ * @return {boolean} 내부에 있으면 true
+ */
+function pointInPolygon(point, polygon) {
+  let inside = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const xi = polygon[i].x, yi = polygon[i].y;
+    const xj = polygon[j].x, yj = polygon[j].y;
+    if (((yi > point.y) !== (yj > point.y)) &&
+        (point.x < (xj - xi) * (point.y - yi) / (yj - yi) + xi)) {
+      inside = !inside;
+    }
+  }
+  return inside;
+}
+
+/**
+ * 세 점이 이루는 각도를 계산합니다 (도 단위).
+ * p1 → vertex → p2 순서로 이루는 각도를 반환합니다.
+ * @param {Object} p1 - 첫 번째 점 {x, y}
+ * @param {Object} vertex - 꼭짓점 {x, y}
+ * @param {Object} p2 - 두 번째 점 {x, y}
+ * @return {number} 각도 (0~360도)
+ */
+function calculateAngle(p1, vertex, p2) {
+  const v1 = { x: p1.x - vertex.x, y: p1.y - vertex.y };
+  const v2 = { x: p2.x - vertex.x, y: p2.y - vertex.y };
+
+  const dot = v1.x * v2.x + v1.y * v2.y;
+  const cross = v1.x * v2.y - v1.y * v2.x;
+  let angle = Math.atan2(Math.abs(cross), dot);
+  angle = angle * 180 / Math.PI;
+
+  return Math.round(angle * 10) / 10;
+}
+
+/**
+ * 다각형의 넓이를 계산합니다 (신발끈 공식, Shoelace Formula).
+ * @param {Array} points - 꼭짓점 배열 [{x, y}, ...]
+ * @return {number} 넓이 (격자 단위의 제곱)
+ */
+function calculateArea(points) {
+  let area = 0;
+  const n = points.length;
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    area += points[i].x * points[j].y;
+    area -= points[j].x * points[i].y;
+  }
+  area = Math.abs(area) / 2;
+  // 격자 단위로 변환
+  return Math.round((area / (app.gridSize * app.gridSize)) * 10) / 10;
+}
+
+// ===== 렌더링 엔진 =====
+/**
+ * 렌더링 요청 (다음 프레임에 다시 그리기)
+ */
+function requestRender() {
+  app.needsRender = true;
+}
+
+/**
+ * 렌더링 루프 (requestAnimationFrame 기반)
+ * 변경이 있을 때만 다시 그립니다.
+ */
+function renderLoop() {
+  if (app.needsRender) {
+    render();
+    app.needsRender = false;
+  }
+  requestAnimationFrame(renderLoop);
+}
+
+/**
+ * 메인 렌더링 함수
+ * 캔버스를 지우고 모든 요소를 순서대로 다시 그립니다.
+ */
+function render() {
+  const ctx = app.ctx;
+  const w = app.canvasRect.width;
+  const h = app.canvasRect.height;
+
+  // 1. 캔버스 초기화 (하얀 배경)
+  ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 0, w, h);
+
+  // 2. 격자 그리기
+  drawGrid();
+
+  // 3. 잔상 도형 그리기 (3단계 변환용)
+  drawGhostShapes();
+
+  // 4. 모든 도형 그리기
+  app.shapes.forEach(shape => drawShape(shape));
+
+  // 5. 측정값 표시 (ON일 때만)
+  if (app.showMeasurements) {
+    drawAllMeasurements();
+  }
+
+  // 6. 현재 그리기 도구 미리보기
+  drawToolPreview();
+}
+
+/**
+ * 개별 도형을 그립니다.
+ * @param {Object} shape - 도형 객체
+ */
+function drawShape(shape) {
+  const ctx = app.ctx;
+  const isSelected = shape.selected;
+  const strokeColor = isSelected ? app.colors.selected : shape.color;
+  const lineWidth = isSelected ? 2.5 : 2;
+
+  ctx.strokeStyle = strokeColor;
+  ctx.lineWidth = lineWidth;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  switch (shape.type) {
+    case 'point':
+      drawPoint(ctx, shape.points[0], strokeColor, isSelected);
+      break;
+
+    case 'segment':
+      drawSegment(ctx, shape.points[0], shape.points[1], strokeColor, lineWidth);
+      if (isSelected) {
+        drawVertexHandles(ctx, shape.points, isSelected);
+      }
+      break;
+
+    case 'line':
+      drawInfiniteLine(ctx, shape.points[0], shape.points[1], strokeColor, lineWidth);
+      if (isSelected) {
+        drawVertexHandles(ctx, shape.points, isSelected);
+      }
+      break;
+
+    case 'polygon':
+      drawPolygon(ctx, shape.points, strokeColor, 
+                  isSelected ? app.colors.fillSelected : shape.fillColor, lineWidth);
+      if (isSelected) {
+        drawVertexHandles(ctx, shape.points, isSelected);
+      }
+      break;
+
+    case 'circle':
+      drawCircle(ctx, shape.points[0], shape.radius, strokeColor,
+                 isSelected ? app.colors.fillSelected : shape.fillColor, lineWidth);
+      if (isSelected) {
+        drawPoint(ctx, shape.points[0], strokeColor, true); // 중심점
+      }
+      break;
+  }
+}
+
+/**
+ * 점을 그립니다.
+ */
+function drawPoint(ctx, p, color, highlight) {
+  ctx.beginPath();
+  ctx.arc(p.x, p.y, highlight ? 6 : 5, 0, Math.PI * 2);
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.strokeStyle = '#FFFFFF';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+}
+
+/**
+ * 선분을 그립니다.
+ */
+function drawSegment(ctx, p1, p2, color, width) {
+  ctx.beginPath();
+  ctx.moveTo(p1.x, p1.y);
+  ctx.lineTo(p2.x, p2.y);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.stroke();
+}
+
+/**
+ * 무한 직선을 그립니다 (캔버스 밖으로 연장).
+ */
+function drawInfiniteLine(ctx, p1, p2, color, width) {
+  const dx = p2.x - p1.x;
+  const dy = p2.y - p1.y;
+  const len = Math.sqrt(dx * dx + dy * dy);
+  if (len === 0) return;
+
+  // 캔버스 대각선 길이만큼 양쪽으로 연장
+  const extend = 5000;
+  const nx = dx / len;
+  const ny = dy / len;
+
+  ctx.beginPath();
+  ctx.moveTo(p1.x - nx * extend, p1.y - ny * extend);
+  ctx.lineTo(p1.x + nx * extend, p1.y + ny * extend);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.setLineDash([8, 4]); // 직선은 점선으로 표시
+  ctx.stroke();
+  ctx.setLineDash([]); // 점선 해제
+
+  // 기준 두 점 표시
+  drawPoint(ctx, p1, color, false);
+  drawPoint(ctx, p2, color, false);
+}
+
+/**
+ * 다각형을 그립니다 (채움 + 테두리).
+ */
+function drawPolygon(ctx, points, strokeColor, fillColor, width) {
+  if (points.length < 2) return;
+
+  ctx.beginPath();
+  ctx.moveTo(points[0].x, points[0].y);
+  for (let i = 1; i < points.length; i++) {
+    ctx.lineTo(points[i].x, points[i].y);
+  }
+  ctx.closePath();
+
+  if (fillColor && points.length >= 3) {
+    ctx.fillStyle = fillColor;
+    ctx.fill();
+  }
+
+  ctx.strokeStyle = strokeColor;
+  ctx.lineWidth = width;
+  ctx.stroke();
+}
+
+/**
+ * 원을 그립니다 (채움 + 테두리).
+ */
+function drawCircle(ctx, center, radius, strokeColor, fillColor, width) {
+  ctx.beginPath();
+  ctx.arc(center.x, center.y, radius, 0, Math.PI * 2);
+
+  if (fillColor) {
+    ctx.fillStyle = fillColor;
+    ctx.fill();
+  }
+
+  ctx.strokeStyle = strokeColor;
+  ctx.lineWidth = width;
+  ctx.stroke();
+}
+
+/**
+ * 선택된 도형의 꼭짓점 핸들(조작점)을 그립니다.
+ * 학생들이 드래그하여 꼭짓점을 이동할 수 있습니다.
+ */
+function drawVertexHandles(ctx, points, isSelected) {
+  points.forEach((p, idx) => {
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 6, 0, Math.PI * 2);
+    ctx.fillStyle = app.colors.vertex;
+    ctx.fill();
+    ctx.strokeStyle = isSelected ? app.colors.vertexSelected : app.colors.vertexStroke;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  });
+}
+
+/**
+ * 잔상(고스트) 도형을 그립니다.
+ * 밀기/뒤집기/돌리기 전의 원래 위치를 투명하게 표시합니다.
+ */
+function drawGhostShapes() {
+  const ctx = app.ctx;
+  ctx.globalAlpha = 0.25;
+  app.ghostShapes.forEach(shape => drawShape(shape));
+  ctx.globalAlpha = 1.0;
+}
+
+// ===== 상태 표시 =====
+/**
+ * 하단 상태바의 텍스트를 업데이트합니다.
+ * @param {string} text - 표시할 상태 텍스트
+ */
+function setStatus(text) {
+  app.statusText = text;
+  const statusEl = document.getElementById('statusText');
+  if (statusEl) statusEl.textContent = text;
+}
+</script>
+
+  <script>
+/**
+ * ===================================================
+ * 도형 탐구 웹앱 - 도구 모듈 (Tools.html)
+ * ===================================================
+ * 각 그리기 도구의 동작 로직, 측정값 표시,
+ * 직각 표시, 도구 미리보기를 담당합니다.
+ */
+
+// ===== 도구별 마우스 이벤트 핸들러 =====
+
+/**
+ * 마우스 버튼을 눌렀을 때 현재 활성 도구에 따라 처리합니다.
+ * @param {number} x - 스냅된 x 좌표
+ * @param {number} y - 스냅된 y 좌표
+ * @param {number} rawX - 원래 x 좌표 (스냅 전)
+ * @param {number} rawY - 원래 y 좌표 (스냅 전)
+ */
+function handleToolMouseDown(x, y, rawX, rawY) {
+  switch (app.activeTool) {
+    case 'pointer':
+      handlePointerDown(x, y, rawX, rawY);
+      break;
+    case 'point':
+      handlePointDown(x, y);
+      break;
+    case 'segment':
+      handleSegmentDown(x, y);
+      break;
+    case 'line':
+      handleLineDown(x, y);
+      break;
+    case 'polygon':
+      handlePolygonDown(x, y);
+      break;
+    case 'circle':
+      handleCircleDown(x, y);
+      break;
+    case 'delete':
+      handleDeleteDown(rawX, rawY);
+      break;
+  }
+}
+
+/**
+ * 마우스를 이동할 때 현재 활성 도구에 따라 처리합니다.
+ * @param {number} x - 스냅된 x 좌표
+ * @param {number} y - 스냅된 y 좌표
+ * @param {number} rawX - 원래 x 좌표
+ * @param {number} rawY - 원래 y 좌표
+ */
+function handleToolMouseMove(x, y, rawX, rawY) {
+  switch (app.activeTool) {
+    case 'pointer':
+      handlePointerMove(x, y, rawX, rawY);
+      break;
+    default:
+      // 다른 도구는 미리보기만 업데이트
+      requestRender();
+      break;
+  }
+}
+
+/**
+ * 마우스 버튼을 놓았을 때 현재 활성 도구에 따라 처리합니다.
+ * @param {number} x - 스냅된 x 좌표
+ * @param {number} y - 스냅된 y 좌표
+ */
+function handleToolMouseUp(x, y) {
+  switch (app.activeTool) {
+    case 'pointer':
+      handlePointerUp(x, y);
+      break;
+    case 'circle':
+      handleCircleUp(x, y);
+      break;
+  }
+}
+
+// ===== 선택/이동 도구 (Pointer) =====
+/**
+ * 선택 도구: 마우스 누르기
+ * - 꼭짓점 위: 꼭짓점 드래그 시작
+ * - 도형 위: 도형 선택 및 이동 드래그 시작
+ * - 빈 공간: 선택 해제
+ */
+function handlePointerDown(x, y, rawX, rawY) {
+  // 먼저 꼭짓점 히트 테스트 (선택된 도형의 꼭짓점)
+  const vertexHit = hitTestVertex(rawX, rawY);
+  if (vertexHit) {
+    app.selectedShapeId = vertexHit.shape.id;
+    app.selectedVertexIdx = vertexHit.vertexIndex;
+    app.isDragging = true;
+    app.dragOffset = { x: 0, y: 0 };
+    setStatus('꼭짓점을 드래그하여 이동하세요');
+    return;
+  }
+
+  // 도형 히트 테스트
+  const shapeHit = hitTestShape(rawX, rawY);
+  if (shapeHit) {
+    selectShape(shapeHit.id);
+    app.isDragging = true;
+    app.selectedVertexIdx = -1;
+
+    // 드래그 시작 시 오프셋 계산 (도형 중심과 마우스 위치 차이)
+    app.dragOffset = {
+      x: rawX - shapeHit.points[0].x,
+      y: rawY - shapeHit.points[0].y
+    };
+    setStatus(getShapeTypeName(shapeHit.type) + ' 선택됨 - 드래그하여 이동');
+  } else {
+    // 빈 공간 클릭 → 선택 해제
+    deselectAll();
+    setStatus('도구를 선택하세요');
+  }
+}
+
+/**
+ * 선택 도구: 마우스 이동 (드래그)
+ * 선택된 도형 또는 꼭짓점을 이동합니다.
+ */
+function handlePointerMove(x, y, rawX, rawY) {
+  if (!app.isDragging || !app.selectedShapeId) return;
+
+  const shape = getShapeById(app.selectedShapeId);
+  if (!shape) return;
+
+  if (app.selectedVertexIdx >= 0) {
+    // 꼭짓점 드래그: 해당 꼭짓점만 이동 (스냅 적용)
+    shape.points[app.selectedVertexIdx] = { x: x, y: y };
+  } else {
+    // 도형 전체 이동: 모든 꼭짓점을 동일하게 이동 (스냅 적용)
+    const snapped = snapToGrid(rawX - app.dragOffset.x, rawY - app.dragOffset.y);
+    const dx = snapped.x - shape.points[0].x;
+    const dy = snapped.y - shape.points[0].y;
+
+    shape.points.forEach(p => {
+      p.x += dx;
+      p.y += dy;
+    });
+  }
+
+  // 드래그 중 속성 패널 실시간 업데이트
+  if (typeof updatePropertiesPanel === 'function') {
+    updatePropertiesPanel(app.selectedShapeId);
+  }
+  requestRender();
+}
+
+/**
+ * 선택 도구: 마우스 놓기
+ * 드래그를 종료하고 히스토리에 저장합니다.
+ */
+function handlePointerUp(x, y) {
+  if (app.isDragging) {
+    app.isDragging = false;
+    saveHistory(); // 이동 완료 후 히스토리 저장
+  }
+}
+
+// ===== 점 그리기 도구 =====
+/**
+ * 점 도구: 클릭한 위치에 점을 배치합니다.
+ */
+function handlePointDown(x, y) {
+  addShape({
+    type: 'point',
+    points: [{ x: x, y: y }]
+  });
+  setStatus('점을 찍었습니다 (' + (x / app.gridSize) + ', ' + (y / app.gridSize) + ')');
+}
+
+// ===== 선분 그리기 도구 =====
+/**
+ * 선분 도구: 두 점을 클릭하여 선분을 생성합니다.
+ * - 첫 번째 클릭: 시작점 저장
+ * - 두 번째 클릭: 끝점으로 선분 완성
+ */
+function handleSegmentDown(x, y) {
+  if (!app.isDrawing) {
+    // 첫 번째 점 클릭
+    app.isDrawing = true;
+    app.tempPoints = [{ x: x, y: y }];
+    setStatus('선분의 끝점을 클릭하세요');
+  } else {
+    // 두 번째 점 클릭 → 선분 완성
+    const p1 = app.tempPoints[0];
+    if (p1.x !== x || p1.y !== y) { // 같은 점이 아닌 경우만
+      addShape({
+        type: 'segment',
+        points: [{ ...p1 }, { x: x, y: y }]
+      });
+      const dist = distanceInGrid(p1, { x, y });
+      setStatus('선분 완성! 길이: ' + dist + '칸');
+    }
+    app.isDrawing = false;
+    app.tempPoints = [];
+  }
+}
+
+// ===== 직선 그리기 도구 =====
+/**
+ * 직선 도구: 두 점을 클릭하여 무한 직선을 생성합니다.
+ * 선분과 같은 방식이지만, 양쪽으로 무한 연장됩니다.
+ */
+function handleLineDown(x, y) {
+  if (!app.isDrawing) {
+    app.isDrawing = true;
+    app.tempPoints = [{ x: x, y: y }];
+    setStatus('직선이 지나갈 두 번째 점을 클릭하세요');
+  } else {
+    const p1 = app.tempPoints[0];
+    if (p1.x !== x || p1.y !== y) {
+      addShape({
+        type: 'line',
+        points: [{ ...p1 }, { x: x, y: y }]
+      });
+      setStatus('직선 완성!');
+    }
+    app.isDrawing = false;
+    app.tempPoints = [];
+  }
+}
+
+// ===== 다각형 그리기 도구 =====
+/**
+ * 다각형 도구: 여러 점을 순서대로 클릭하여 다각형을 생성합니다.
+ * - 점을 순서대로 클릭하여 꼭짓점 추가
+ * - 첫 번째 점 근처를 클릭하면 다각형 완성
+ * - ESC 키로 취소 가능
+ */
+function handlePolygonDown(x, y) {
+  if (!app.isDrawing) {
+    // 첫 번째 꼭짓점
+    app.isDrawing = true;
+    app.tempPoints = [{ x: x, y: y }];
+    setStatus('꼭짓점을 계속 클릭하세요 (첫 점 근처 클릭으로 완성, ESC로 취소)');
+  } else {
+    const firstPoint = app.tempPoints[0];
+    const closeDistance = app.gridSize * 0.8; // 닫기 판정 거리
+
+    // 첫 번째 점 근처 클릭 → 다각형 완성
+    if (app.tempPoints.length >= 3 &&
+        distanceBetween({ x, y }, firstPoint) < closeDistance) {
+      addShape({
+        type: 'polygon',
+        points: app.tempPoints.map(p => ({ ...p }))
+      });
+      const n = app.tempPoints.length;
+      setStatus(n + '각형 완성! 내각의 합: ' + ((n - 2) * 180) + '°');
+      app.isDrawing = false;
+      app.tempPoints = [];
+    } else {
+      // 같은 위치가 아니면 꼭짓점 추가
+      const lastPoint = app.tempPoints[app.tempPoints.length - 1];
+      if (lastPoint.x !== x || lastPoint.y !== y) {
+        app.tempPoints.push({ x: x, y: y });
+        setStatus(app.tempPoints.length + '개의 꼭짓점 - 계속 클릭하거나 첫 점 근처를 클릭하여 완성');
+      }
+    }
+  }
+}
+
+// ===== 원 그리기 도구 =====
+/**
+ * 원 도구: 중심점 클릭 후 드래그하여 반지름을 설정합니다.
+ */
+function handleCircleDown(x, y) {
+  app.isDrawing = true;
+  app.tempPoints = [{ x: x, y: y }];
+  setStatus('드래그하여 반지름을 설정하세요');
+}
+
+/**
+ * 원 도구: 마우스 놓기 → 원 완성
+ */
+function handleCircleUp(x, y) {
+  if (!app.isDrawing || app.tempPoints.length === 0) return;
+
+  const center = app.tempPoints[0];
+  const radius = distanceBetween(center, { x, y });
+
+  if (radius > app.gridSize * 0.3) { // 최소 반지름
+    // 반지름을 격자 단위로 스냅
+    const snappedRadius = Math.round(radius / app.gridSize) * app.gridSize;
+    addShape({
+      type: 'circle',
+      points: [{ ...center }],
+      radius: snappedRadius > 0 ? snappedRadius : app.gridSize
+    });
+    const r = Math.round(snappedRadius / app.gridSize);
+    setStatus('원 완성! 반지름: ' + r + '칸');
+  }
+
+  app.isDrawing = false;
+  app.tempPoints = [];
+}
+
+// ===== 삭제 도구 =====
+/**
+ * 삭제 도구: 클릭한 도형을 삭제합니다.
+ */
+function handleDeleteDown(rawX, rawY) {
+  const shape = hitTestShape(rawX, rawY);
+  if (shape) {
+    const typeName = getShapeTypeName(shape.type);
+    removeShape(shape.id);
+    setStatus(typeName + '이(가) 삭제되었습니다');
+  } else {
+    setStatus('삭제할 도형을 클릭하세요');
+  }
+}
+
+// ===== 도구 미리보기 그리기 =====
+/**
+ * 현재 그리기 도구의 진행 상태를 미리보기로 표시합니다.
+ * (예: 선분의 시작점에서 마우스까지 점선 표시)
+ */
+function drawToolPreview() {
+  if (!app.isDrawing || app.tempPoints.length === 0) return;
+
+  const ctx = app.ctx;
+  const mouse = app.snappedPos;
+
+  ctx.strokeStyle = app.colors.preview;
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([6, 4]);
+
+  switch (app.activeTool) {
+    case 'segment':
+    case 'line':
+      // 시작점에서 마우스까지 점선 표시
+      const start = app.tempPoints[0];
+      ctx.beginPath();
+      ctx.moveTo(start.x, start.y);
+      ctx.lineTo(mouse.x, mouse.y);
+      ctx.stroke();
+
+      // 시작점 표시
+      drawPoint(ctx, start, app.colors.preview, false);
+
+      // 거리 미리보기 텍스트
+      const dist = distanceInGrid(start, mouse);
+      if (dist > 0) {
+        const midX = (start.x + mouse.x) / 2;
+        const midY = (start.y + mouse.y) / 2 - 10;
+        drawMeasurementLabel(ctx, midX, midY, dist + '칸');
+      }
+      break;
+
+    case 'polygon':
+      // 이미 찍은 점들을 연결하는 선
+      ctx.beginPath();
+      ctx.moveTo(app.tempPoints[0].x, app.tempPoints[0].y);
+      for (let i = 1; i < app.tempPoints.length; i++) {
+        ctx.lineTo(app.tempPoints[i].x, app.tempPoints[i].y);
+      }
+      // 마지막 점에서 마우스까지
+      ctx.lineTo(mouse.x, mouse.y);
+      // 첫 번째 점까지 닫기 미리보기 (3개 이상일 때)
+      if (app.tempPoints.length >= 2) {
+        ctx.lineTo(app.tempPoints[0].x, app.tempPoints[0].y);
+      }
+      ctx.stroke();
+
+      // 모든 임시 점 표시
+      app.tempPoints.forEach(p => drawPoint(ctx, p, app.colors.preview, false));
+
+      // 첫 번째 점 근처면 닫기 힌트 표시
+      if (app.tempPoints.length >= 3) {
+        const firstP = app.tempPoints[0];
+        const closeDist = distanceBetween(mouse, firstP);
+        if (closeDist < app.gridSize * 0.8) {
+          ctx.beginPath();
+          ctx.arc(firstP.x, firstP.y, 10, 0, Math.PI * 2);
+          ctx.strokeStyle = '#4ECDC4';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([]);
+          ctx.stroke();
+        }
+      }
+      break;
+
+    case 'circle':
+      // 중심에서 마우스까지 반지름 원 미리보기
+      const center = app.tempPoints[0];
+      const radius = distanceBetween(center, mouse);
+      const snappedR = Math.round(radius / app.gridSize) * app.gridSize;
+
+      if (snappedR > 0) {
+        ctx.beginPath();
+        ctx.arc(center.x, center.y, snappedR, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // 반지름 표시
+        ctx.beginPath();
+        ctx.moveTo(center.x, center.y);
+        ctx.lineTo(center.x + snappedR, center.y);
+        ctx.stroke();
+
+        const rGrid = Math.round(snappedR / app.gridSize);
+        drawMeasurementLabel(ctx, center.x + snappedR / 2, center.y - 12, '반지름: ' + rGrid + '칸');
+      }
+
+      drawPoint(ctx, center, app.colors.preview, true);
+      break;
+  }
+
+  ctx.setLineDash([]);
+}
+
+// ===== 측정값 표시 =====
+/**
+ * 모든 도형의 측정값(길이, 각도, 직각 표시)을 그립니다.
+ */
+function drawAllMeasurements() {
+  app.shapes.forEach(shape => {
+    switch (shape.type) {
+      case 'segment':
+        drawSegmentMeasurement(shape);
+        break;
+      case 'line':
+        drawSegmentMeasurement(shape);
+        break;
+      case 'polygon':
+        drawPolygonMeasurements(shape);
+        break;
+      case 'circle':
+        drawCircleMeasurement(shape);
+        break;
+    }
+  });
+}
+
+/**
+ * 선분/직선의 길이를 표시합니다.
+ */
+function drawSegmentMeasurement(shape) {
+  const ctx = app.ctx;
+  const p1 = shape.points[0];
+  const p2 = shape.points[1];
+  const dist = distanceInGrid(p1, p2);
+
+  // 선분 중간점에 길이 표시
+  const midX = (p1.x + p2.x) / 2;
+  const midY = (p1.y + p2.y) / 2;
+
+  // 선분에 수직인 방향으로 약간 떨어져서 표시
+  const dx = p2.x - p1.x;
+  const dy = p2.y - p1.y;
+  const len = Math.sqrt(dx * dx + dy * dy);
+  if (len === 0) return;
+
+  const offsetX = (-dy / len) * 14;
+  const offsetY = (dx / len) * 14;
+
+  drawMeasurementLabel(ctx, midX + offsetX, midY + offsetY, dist + '칸');
+}
+
+/**
+ * 다각형의 변 길이, 내각, 직각 표시를 그립니다.
+ */
+function drawPolygonMeasurements(shape) {
+  const ctx = app.ctx;
+  const pts = shape.points;
+  const n = pts.length;
+
+  if (n < 2) return;
+
+  // --- 각 변의 길이 표시 ---
+  for (let i = 0; i < n; i++) {
+    const p1 = pts[i];
+    const p2 = pts[(i + 1) % n];
+    const dist = distanceInGrid(p1, p2);
+
+    const midX = (p1.x + p2.x) / 2;
+    const midY = (p1.y + p2.y) / 2;
+
+    const dx = p2.x - p1.x;
+    const dy = p2.y - p1.y;
+    const len = Math.sqrt(dx * dx + dy * dy);
+    if (len === 0) continue;
+
+    const offsetX = (-dy / len) * 14;
+    const offsetY = (dx / len) * 14;
+
+    drawMeasurementLabel(ctx, midX + offsetX, midY + offsetY, dist + '');
+  }
+
+  // --- 각 꼭짓점의 내각 표시 ---
+  if (n >= 3) {
+    for (let i = 0; i < n; i++) {
+      const prev = pts[(i - 1 + n) % n];
+      const curr = pts[i];
+      const next = pts[(i + 1) % n];
+
+      const angle = calculateAngle(prev, curr, next);
+
+      // 직각 판별 (88~92도 범위)
+      if (Math.abs(angle - 90) <= 2) {
+        drawRightAngleSymbol(ctx, prev, curr, next);
+      } else {
+        // 각도 호와 텍스트 표시
+        drawAngleArc(ctx, prev, curr, next, angle);
+      }
+    }
+  }
+}
+
+/**
+ * 원의 반지름과 넓이를 표시합니다.
+ */
+function drawCircleMeasurement(shape) {
+  const ctx = app.ctx;
+  const center = shape.points[0];
+  const r = shape.radius;
+  const rGrid = Math.round(r / app.gridSize * 10) / 10;
+
+  // 반지름 표시
+  drawMeasurementLabel(ctx, center.x, center.y - r - 14, '반지름: ' + rGrid + '칸');
+}
+
+/**
+ * 직각 기호(┐)를 그립니다.
+ * 두 변이 90도를 이룰 때 꼭짓점에 작은 사각형을 표시합니다.
+ * @param {CanvasRenderingContext2D} ctx - 캔버스 컨텍스트
+ * @param {Object} p1 - 이전 꼭짓점
+ * @param {Object} vertex - 현재 꼭짓점 (직각 위치)
+ * @param {Object} p2 - 다음 꼭짓점
+ */
+function drawRightAngleSymbol(ctx, p1, vertex, p2) {
+  const size = 12; // 직각 기호 크기
+
+  // p1 방향 단위벡터
+  const d1 = normalize({ x: p1.x - vertex.x, y: p1.y - vertex.y });
+  // p2 방향 단위벡터
+  const d2 = normalize({ x: p2.x - vertex.x, y: p2.y - vertex.y });
+
+  // 직각 기호의 세 점 계산
+  const a = { x: vertex.x + d1.x * size, y: vertex.y + d1.y * size };
+  const b = { x: a.x + d2.x * size, y: a.y + d2.y * size };
+  const c = { x: vertex.x + d2.x * size, y: vertex.y + d2.y * size };
+
+  ctx.beginPath();
+  ctx.moveTo(a.x, a.y);
+  ctx.lineTo(b.x, b.y);
+  ctx.lineTo(c.x, c.y);
+  ctx.strokeStyle = app.colors.rightAngle;
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([]);
+  ctx.stroke();
+
+  // 90° 텍스트
+  const labelX = vertex.x + (d1.x + d2.x) * size * 1.5;
+  const labelY = vertex.y + (d1.y + d2.y) * size * 1.5;
+  drawMeasurementLabel(ctx, labelX, labelY, '90°', app.colors.rightAngle);
+}
+
+/**
+ * 각도 호(arc)와 각도 값을 표시합니다.
+ * @param {CanvasRenderingContext2D} ctx - 캔버스 컨텍스트
+ * @param {Object} p1 - 이전 꼭짓점
+ * @param {Object} vertex - 현재 꼭짓점
+ * @param {Object} p2 - 다음 꼭짓점
+ * @param {number} angleDeg - 각도 (도)
+ */
+function drawAngleArc(ctx, p1, vertex, p2, angleDeg) {
+  const arcRadius = 18;
+
+  // 각 변의 방향각 계산 (라디안)
+  const angle1 = Math.atan2(p1.y - vertex.y, p1.x - vertex.x);
+  const angle2 = Math.atan2(p2.y - vertex.y, p2.x - vertex.x);
+
+  // 호 그리기 (작은 각도 쪽으로)
+  ctx.beginPath();
+  ctx.arc(vertex.x, vertex.y, arcRadius, angle1, angle2, isClockwise(angle1, angle2, angleDeg));
+  ctx.strokeStyle = app.colors.rightAngle;
+  ctx.lineWidth = 1.2;
+  ctx.setLineDash([]);
+  ctx.stroke();
+
+  // 각도 텍스트 표시
+  const midAngle = getMidAngle(angle1, angle2, angleDeg);
+  const labelDist = arcRadius + 14;
+  const labelX = vertex.x + Math.cos(midAngle) * labelDist;
+  const labelY = vertex.y + Math.sin(midAngle) * labelDist;
+
+  drawMeasurementLabel(ctx, labelX, labelY, angleDeg + '°', app.colors.rightAngle);
+}
+
+/**
+ * 두 각도의 중간 방향을 구합니다.
+ */
+function getMidAngle(a1, a2, angleDeg) {
+  let mid;
+  if (isClockwise(a1, a2, angleDeg)) {
+    // 시계 방향으로 a1에서 a2까지의 중간
+    let diff = a1 - a2;
+    if (diff < 0) diff += Math.PI * 2;
+    mid = a2 + diff / 2;
+  } else {
+    let diff = a2 - a1;
+    if (diff < 0) diff += Math.PI * 2;
+    mid = a1 + diff / 2;
+  }
+  return mid;
+}
+
+/**
+ * 호를 시계 방향으로 그려야 하는지 판별합니다.
+ */
+function isClockwise(a1, a2, angleDeg) {
+  let diff = a2 - a1;
+  if (diff < 0) diff += Math.PI * 2;
+  const arcDeg = diff * 180 / Math.PI;
+  return Math.abs(arcDeg - angleDeg) > 10;
+}
+
+/**
+ * 벡터를 정규화(단위벡터)합니다.
+ * @param {Object} v - 벡터 {x, y}
+ * @return {Object} 정규화된 벡터
+ */
+function normalize(v) {
+  const len = Math.sqrt(v.x * v.x + v.y * v.y);
+  if (len === 0) return { x: 0, y: 0 };
+  return { x: v.x / len, y: v.y / len };
+}
+
+/**
+ * 측정값 라벨을 표시합니다 (배경 있는 텍스트).
+ * @param {CanvasRenderingContext2D} ctx - 캔버스 컨텍스트
+ * @param {number} x - x 좌표
+ * @param {number} y - y 좌표
+ * @param {string} text - 표시할 텍스트
+ * @param {string} color - 텍스트 색상 (선택)
+ */
+function drawMeasurementLabel(ctx, x, y, text, color) {
+  ctx.font = '11px "Noto Sans KR", sans-serif';
+  const metrics = ctx.measureText(text);
+  const padding = 3;
+  const width = metrics.width + padding * 2;
+  const height = 16;
+
+  // 배경 (반투명 흰색)
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+  ctx.beginPath();
+  roundRect(ctx, x - width / 2, y - height / 2, width, height, 3);
+  ctx.fill();
+
+  // 테두리
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.1)';
+  ctx.lineWidth = 0.5;
+  ctx.stroke();
+
+  // 텍스트
+  ctx.fillStyle = color || app.colors.measurement;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, x, y);
+}
+
+/**
+ * 둥근 모서리 사각형을 그립니다 (라벨 배경용).
+ */
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.arcTo(x + w, y, x + w, y + r, r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+  ctx.lineTo(x + r, y + h);
+  ctx.arcTo(x, y + h, x, y + h - r, r);
+  ctx.lineTo(x, y + r);
+  ctx.arcTo(x, y, x + r, y, r);
+  ctx.closePath();
+}
+
+/**
+ * 도형 타입의 한국어 이름을 반환합니다.
+ * @param {string} type - 도형 타입
+ * @return {string} 한국어 이름
+ */
+function getShapeTypeName(type) {
+  const names = {
+    'point': '점',
+    'segment': '선분',
+    'line': '직선',
+    'polygon': '다각형',
+    'circle': '원'
+  };
+  return names[type] || type;
+}
+
+/**
+ * 그리기를 취소합니다 (ESC 키 등으로 호출).
+ */
+function cancelDrawing() {
+  if (app.isDrawing) {
+    app.isDrawing = false;
+    app.tempPoints = [];
+    setStatus('그리기가 취소되었습니다');
+    requestRender();
+  }
+}
+
+// ===== 2단계: 도형 자동 분류 시스템 =====
+
+/**
+ * 삼각형을 변과 각도에 따라 분류합니다.
+ * - 변 기준: 정삼각형, 이등변삼각형, 부등변삼각형
+ * - 각 기준: 예각삼각형, 직각삼각형, 둔각삼각형
+ * @param {Object} shape - 삼각형 도형 객체
+ * @return {Object|null} 분류 결과
+ */
+function classifyTriangle(shape) {
+  if (shape.type !== 'polygon' || shape.points.length !== 3) return null;
+
+  var pts = shape.points;
+
+  // 세 변의 길이 (격자 단위)
+  var sides = [
+    distanceInGrid(pts[0], pts[1]),
+    distanceInGrid(pts[1], pts[2]),
+    distanceInGrid(pts[2], pts[0])
+  ];
+
+  // 세 꼭짓점의 내각
+  var angles = [
+    calculateAngle(pts[2], pts[0], pts[1]),
+    calculateAngle(pts[0], pts[1], pts[2]),
+    calculateAngle(pts[1], pts[2], pts[0])
+  ];
+
+  // --- 변에 의한 분류 ---
+  var tol = 0.3;
+  var sideClass, sideColor;
+  if (Math.abs(sides[0] - sides[1]) < tol && Math.abs(sides[1] - sides[2]) < tol) {
+    sideClass = '정삼각형';
+    sideColor = '#4CAF50';
+  } else if (Math.abs(sides[0] - sides[1]) < tol || Math.abs(sides[1] - sides[2]) < tol || Math.abs(sides[0] - sides[2]) < tol) {
+    sideClass = '이등변삼각형';
+    sideColor = '#2196F3';
+  } else {
+    sideClass = '부등변삼각형';
+    sideColor = '#9C27B0';
+  }
+
+  // --- 각에 의한 분류 ---
+  var angleClass, angleColor;
+  var maxAngle = Math.max(angles[0], angles[1], angles[2]);
+  var hasRight = angles.some(function(a) { return Math.abs(a - 90) <= 3; });
+
+  if (hasRight) {
+    angleClass = '직각삼각형';
+    angleColor = '#FF9800';
+  } else if (maxAngle > 90) {
+    angleClass = '둔각삼각형';
+    angleColor = '#E91E63';
+  } else {
+    angleClass = '예각삼각형';
+    angleColor = '#00BCD4';
+  }
+
+  return {
+    type: 'triangle',
+    sideName: sideClass,
+    angleName: angleClass,
+    sideColor: sideColor,
+    angleColor: angleColor,
+    sides: sides,
+    angles: angles,
+    area: calculateArea(pts),
+    perimeter: Math.round((sides[0] + sides[1] + sides[2]) * 10) / 10,
+    angleSum: Math.round(angles[0] + angles[1] + angles[2])
+  };
+}
+
+/**
+ * 사각형을 성질에 따라 분류합니다.
+ * 정사각형, 직사각형, 마름모, 평행사변형, 사다리꼴, 일반 사각형
+ * @param {Object} shape - 사각형 도형 객체
+ * @return {Object|null} 분류 결과
+ */
+function classifyQuadrilateral(shape) {
+  if (shape.type !== 'polygon' || shape.points.length !== 4) return null;
+
+  var pts = shape.points;
+  var sides = [];
+  var angles = [];
+
+  // 네 변의 길이와 네 내각 계산
+  for (var i = 0; i < 4; i++) {
+    sides.push(distanceInGrid(pts[i], pts[(i + 1) % 4]));
+    var prev = pts[(i - 1 + 4) % 4];
+    var curr = pts[i];
+    var next = pts[(i + 1) % 4];
+    angles.push(calculateAngle(prev, curr, next));
+  }
+
+  var tol = 0.3; // 변 길이 허용 오차
+  var aTol = 3;  // 각도 허용 오차
+
+  // 성질 확인
+  var allSidesEqual = sides.every(function(s) { return Math.abs(s - sides[0]) < tol; });
+  var oppSidesEqual = Math.abs(sides[0] - sides[2]) < tol && Math.abs(sides[1] - sides[3]) < tol;
+  var allRightAngles = angles.every(function(a) { return Math.abs(a - 90) <= aTol; });
+
+  // 평행 여부 확인
+  var isParallel01_23 = areParallel(pts[0], pts[1], pts[2], pts[3]);
+  var isParallel12_30 = areParallel(pts[1], pts[2], pts[3], pts[0]);
+  var bothParallel = isParallel01_23 && isParallel12_30;
+  var oneParallel = isParallel01_23 || isParallel12_30;
+
+  var className, classColor;
+
+  if (allSidesEqual && allRightAngles) {
+    className = '정사각형';
+    classColor = '#E91E63';
+  } else if (oppSidesEqual && allRightAngles) {
+    className = '직사각형';
+    classColor = '#4CAF50';
+  } else if (allSidesEqual && bothParallel) {
+    className = '마름모';
+    classColor = '#FF9800';
+  } else if (bothParallel && oppSidesEqual) {
+    className = '평행사변형';
+    classColor = '#2196F3';
+  } else if (oneParallel) {
+    className = '사다리꼴';
+    classColor = '#9C27B0';
+  } else {
+    className = '일반 사각형';
+    classColor = '#607D8B';
+  }
+
+  return {
+    type: 'quadrilateral',
+    className: className,
+    classColor: classColor,
+    sides: sides,
+    angles: angles,
+    area: calculateArea(pts),
+    perimeter: Math.round(sides.reduce(function(a, b) { return a + b; }, 0) * 10) / 10,
+    angleSum: Math.round(angles.reduce(function(a, b) { return a + b; }, 0))
+  };
+}
+
+/**
+ * 두 선분이 평행한지 확인합니다 (벡터 외적 비교).
+ */
+function areParallel(p1, p2, p3, p4) {
+  var dx1 = p2.x - p1.x, dy1 = p2.y - p1.y;
+  var dx2 = p4.x - p3.x, dy2 = p4.y - p3.y;
+  var cross = Math.abs(dx1 * dy2 - dy1 * dx2);
+  var len1 = Math.sqrt(dx1 * dx1 + dy1 * dy1);
+  var len2 = Math.sqrt(dx2 * dx2 + dy2 * dy2);
+  if (len1 === 0 || len2 === 0) return false;
+  return cross / (len1 * len2) < 0.1;
+}
+
+/**
+ * 도형의 분류 정보를 종합적으로 가져옵니다.
+ * @param {Object} shape - 도형 객체
+ * @return {Object|null} 분류 결과
+ */
+function getShapeClassification(shape) {
+  if (!shape || shape.type !== 'polygon') return null;
+  if (shape.points.length === 3) return classifyTriangle(shape);
+  if (shape.points.length === 4) return classifyQuadrilateral(shape);
+
+  // 일반 다각형 (5각형 이상)
+  var pts = shape.points;
+  var n = pts.length;
+  var sides = [], angles = [];
+
+  for (var i = 0; i < n; i++) {
+    sides.push(distanceInGrid(pts[i], pts[(i + 1) % n]));
+    var prev = pts[(i - 1 + n) % n];
+    var curr = pts[i];
+    var next = pts[(i + 1) % n];
+    angles.push(calculateAngle(prev, curr, next));
+  }
+
+  return {
+    type: 'polygon',
+    className: n + '각형',
+    classColor: '#4A90D9',
+    sides: sides,
+    angles: angles,
+    area: calculateArea(pts),
+    perimeter: Math.round(sides.reduce(function(a, b) { return a + b; }, 0) * 10) / 10,
+    angleSum: Math.round(angles.reduce(function(a, b) { return a + b; }, 0))
+  };
+}
+
+/**
+ * 분류에 따라 도형 색상을 자동 변경합니다.
+ * @param {Object} shape - 도형 객체
+ */
+function applyClassificationColor(shape) {
+  var info = getShapeClassification(shape);
+  if (!info) return;
+
+  var color = info.classColor || info.sideColor || app.colors.default;
+  shape.color = color;
+
+  // 투명 채움색 생성
+  if (color.startsWith('#')) {
+    var r = parseInt(color.slice(1, 3), 16);
+    var g = parseInt(color.slice(3, 5), 16);
+    var b = parseInt(color.slice(5, 7), 16);
+    shape.fillColor = 'rgba(' + r + ', ' + g + ', ' + b + ', 0.12)';
+  }
+  requestRender();
+}
+
+/**
+ * 정다각형을 자동 생성합니다.
+ * @param {number} centerX - 중심 x 좌표
+ * @param {number} centerY - 중심 y 좌표
+ * @param {number} numSides - 변의 수
+ * @param {number} sizeInGrid - 반지름 (격자 단위)
+ * @return {Object} 생성된 도형
+ */
+function createRegularPolygon(centerX, centerY, numSides, sizeInGrid) {
+  var radius = sizeInGrid * app.gridSize;
+  var points = [];
+
+  for (var i = 0; i < numSides; i++) {
+    var angle = (2 * Math.PI * i / numSides) - Math.PI / 2; // 위쪽부터 시작
+    var x = centerX + radius * Math.cos(angle);
+    var y = centerY + radius * Math.sin(angle);
+    var snapped = snapToGrid(x, y);
+    points.push(snapped);
+  }
+
+  var shape = addShape({ type: 'polygon', points: points });
+  applyClassificationColor(shape);
+  setStatus(numSides + '각형이 생성되었습니다!');
+  return shape;
+}
+
+/**
+ * 속성 패널을 업데이트합니다.
+ * 선택된 도형의 분류, 변 길이, 각도, 넓이 등을 표시합니다.
+ * @param {string|null} shapeId - 도형 ID
+ */
+function updatePropertiesPanel(shapeId) {
+  var panel = document.getElementById('propertiesPanel');
+  var content = document.getElementById('propsContent');
+  var transformPanel = document.getElementById('transformPanel');
+
+  if (!panel || !content) return;
+
+  if (!shapeId) {
+    panel.classList.add('hidden');
+    if (transformPanel) transformPanel.classList.add('hidden');
+    return;
+  }
+
+  var shape = getShapeById(shapeId);
+  if (!shape) {
+    panel.classList.add('hidden');
+    if (transformPanel) transformPanel.classList.add('hidden');
+    return;
+  }
+
+  panel.classList.remove('hidden');
+  if (transformPanel) transformPanel.classList.remove('hidden');
+
+  var html = '';
+
+  if (shape.type === 'point') {
+    var gx = shape.points[0].x / app.gridSize;
+    var gy = shape.points[0].y / app.gridSize;
+    html += '<div class="prop-row"><span class="prop-badge" style="background:#4A90D9">점</span></div>';
+    html += '<div class="prop-row"><span class="prop-label">위치</span><span class="prop-value">(' + gx + ', ' + gy + ')</span></div>';
+
+  } else if (shape.type === 'segment' || shape.type === 'line') {
+    var dist = distanceInGrid(shape.points[0], shape.points[1]);
+    var typeName = shape.type === 'segment' ? '선분' : '직선';
+    html += '<div class="prop-row"><span class="prop-badge" style="background:#4A90D9">' + typeName + '</span></div>';
+    html += '<div class="prop-row"><span class="prop-label">길이</span><span class="prop-value">' + dist + '칸</span></div>';
+
+  } else if (shape.type === 'circle') {
+    var r = Math.round(shape.radius / app.gridSize * 10) / 10;
+    html += '<div class="prop-row"><span class="prop-badge" style="background:#4A90D9">원</span></div>';
+    html += '<div class="prop-row"><span class="prop-label">반지름</span><span class="prop-value">' + r + '칸</span></div>';
+    html += '<div class="prop-row"><span class="prop-label">지름</span><span class="prop-value">' + (r * 2) + '칸</span></div>';
+
+  } else if (shape.type === 'polygon') {
+    var info = getShapeClassification(shape);
+    if (!info) return;
+
+    // 분류 이름 배지 표시
+    var title = info.className || (info.sideName + ' / ' + info.angleName);
+    var colorTag = info.classColor || info.sideColor || '#4A90D9';
+
+    html += '<div class="prop-row">';
+    html += '<span class="prop-badge" style="background:' + colorTag + '">' + title + '</span>';
+    if (info.sideName && info.angleName) {
+      html += '<span class="prop-badge-sm" style="background:' + info.angleColor + '">' + info.angleName + '</span>';
+    }
+    html += '</div>';
+
+    // 변의 길이
+    html += '<div class="prop-section">변의 길이</div>';
+    for (var i = 0; i < info.sides.length; i++) {
+      html += '<div class="prop-row"><span class="prop-label">변 ' + (i + 1) + '</span><span class="prop-value">' + info.sides[i] + '칸</span></div>';
+    }
+
+    // 내각
+    html += '<div class="prop-section">내각</div>';
+    for (var j = 0; j < info.angles.length; j++) {
+      html += '<div class="prop-row"><span class="prop-label">각 ' + (j + 1) + '</span><span class="prop-value">' + info.angles[j] + '°</span></div>';
+    }
+
+    // 요약 정보
+    html += '<div class="prop-divider"></div>';
+    html += '<div class="prop-row"><span class="prop-label">내각의 합</span><span class="prop-value highlight">' + info.angleSum + '°</span></div>';
+    html += '<div class="prop-row"><span class="prop-label">둘레</span><span class="prop-value">' + info.perimeter + '칸</span></div>';
+    html += '<div class="prop-row"><span class="prop-label">넓이</span><span class="prop-value">' + info.area + '칸²</span></div>';
+
+    // 분류 색상 적용
+    applyClassificationColor(shape);
+  }
+
+  content.innerHTML = html;
+}
+
+// ===== 3단계: 도형 변환 (밀기/뒤집기/돌리기) =====
+
+/**
+ * 도형의 중심점(무게중심)을 계산합니다.
+ * @param {Object} shape - 도형 객체
+ * @return {Object} {x, y} 중심 좌표
+ */
+function getShapeCenter(shape) {
+  if (shape.type === 'circle') return { x: shape.points[0].x, y: shape.points[0].y };
+  var pts = shape.points;
+  var cx = 0, cy = 0;
+  for (var i = 0; i < pts.length; i++) {
+    cx += pts[i].x;
+    cy += pts[i].y;
+  }
+  return { x: cx / pts.length, y: cy / pts.length };
+}
+
+/**
+ * 부드러운 애니메이션을 위한 이징 함수 (Cubic ease-in-out)
+ * @param {number} t - 진행도 (0~1)
+ * @return {number} 이징 적용된 값 (0~1)
+ */
+function easeInOutCubic(t) {
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+}
+
+/**
+ * 도형 변환 애니메이션을 실행합니다.
+ * 변환 전 원래 위치를 잔상(고스트)으로 저장합니다.
+ * @param {Object} shape - 도형 객체
+ * @param {Array} targetPoints - 변환 후 꼭짓점 배열
+ * @param {number} duration - 애니메이션 시간 (ms)
+ * @param {Function} callback - 완료 후 콜백
+ */
+function animateTransform(shape, targetPoints, duration, callback) {
+  if (!shape) return;
+
+  // 잔상 저장 (변환 전 원래 위치를 투명하게 표시)
+  if (app.showGhosts) {
+    var ghost = JSON.parse(JSON.stringify(shape));
+    ghost.id = 'ghost_' + Date.now();
+    ghost.selected = false;
+    app.ghostShapes.push(ghost);
+  }
+
+  var startPoints = shape.points.map(function(p) { return { x: p.x, y: p.y }; });
+  var startTime = performance.now();
+  app.isAnimating = true;
+
+  function step(currentTime) {
+    var elapsed = currentTime - startTime;
+    var progress = Math.min(elapsed / duration, 1);
+    var eased = easeInOutCubic(progress);
+
+    // 각 꼭짓점을 보간(interpolate)
+    for (var i = 0; i < shape.points.length; i++) {
+      shape.points[i].x = startPoints[i].x + (targetPoints[i].x - startPoints[i].x) * eased;
+      shape.points[i].y = startPoints[i].y + (targetPoints[i].y - startPoints[i].y) * eased;
+    }
+
+    requestRender();
+
+    if (progress < 1) {
+      requestAnimationFrame(step);
+    } else {
+      // 최종 위치를 정확하게 설정
+      for (var j = 0; j < shape.points.length; j++) {
+        shape.points[j].x = targetPoints[j].x;
+        shape.points[j].y = targetPoints[j].y;
+      }
+      app.isAnimating = false;
+      saveHistory();
+      if (typeof updatePropertiesPanel === 'function') {
+        updatePropertiesPanel(shape.id);
+      }
+      if (callback) callback();
+      requestRender();
+    }
+  }
+
+  requestAnimationFrame(step);
+}
+
+/**
+ * 밀기 (평행이동) - 지정 방향으로 도형을 이동합니다.
+ * @param {string} shapeId - 도형 ID
+ * @param {string} direction - 방향 ('up', 'down', 'left', 'right')
+ * @param {number} steps - 이동 칸수
+ */
+function translateShape(shapeId, direction, steps) {
+  var shape = getShapeById(shapeId);
+  if (!shape || app.isAnimating) return;
+
+  var offset = steps * app.gridSize;
+  var dx = 0, dy = 0;
+
+  switch (direction) {
+    case 'up': dy = -offset; break;
+    case 'down': dy = offset; break;
+    case 'left': dx = -offset; break;
+    case 'right': dx = offset; break;
+  }
+
+  var targetPoints = shape.points.map(function(p) {
+    return { x: p.x + dx, y: p.y + dy };
+  });
+
+  var dirName = direction === 'up' ? '위' : direction === 'down' ? '아래' :
+                direction === 'left' ? '왼쪽' : '오른쪽';
+  setStatus(dirName + '으로 ' + steps + '칸 밀기');
+  animateTransform(shape, targetPoints, 400);
+}
+
+/**
+ * 뒤집기 (대칭이동) - 좌우 또는 상하 대칭축 기준으로 뒤집습니다.
+ * @param {string} shapeId - 도형 ID
+ * @param {string} axis - 대칭축 ('horizontal': 좌우, 'vertical': 상하)
+ */
+function reflectShape(shapeId, axis) {
+  var shape = getShapeById(shapeId);
+  if (!shape || app.isAnimating) return;
+
+  var center = getShapeCenter(shape);
+  var targetPoints;
+
+  if (axis === 'horizontal') {
+    // 좌우 뒤집기 (세로 대칭축)
+    targetPoints = shape.points.map(function(p) {
+      return { x: 2 * center.x - p.x, y: p.y };
+    });
+    setStatus('좌우 뒤집기 (세로축 대칭)');
+  } else {
+    // 상하 뒤집기 (가로 대칭축)
+    targetPoints = shape.points.map(function(p) {
+      return { x: p.x, y: 2 * center.y - p.y };
+    });
+    setStatus('상하 뒤집기 (가로축 대칭)');
+  }
+
+  animateTransform(shape, targetPoints, 500);
+}
+
+/**
+ * 돌리기 (회전이동) - 중심점을 기준으로 회전합니다.
+ * @param {string} shapeId - 도형 ID
+ * @param {number} angleDeg - 회전 각도 (양수=시계, 음수=반시계)
+ */
+function rotateShape(shapeId, angleDeg) {
+  var shape = getShapeById(shapeId);
+  if (!shape || app.isAnimating) return;
+
+  var center = getShapeCenter(shape);
+  var angleRad = angleDeg * Math.PI / 180;
+
+  var targetPoints = shape.points.map(function(p) {
+    var dx = p.x - center.x;
+    var dy = p.y - center.y;
+    return {
+      x: Math.round(center.x + dx * Math.cos(angleRad) - dy * Math.sin(angleRad)),
+      y: Math.round(center.y + dx * Math.sin(angleRad) + dy * Math.cos(angleRad))
+    };
+  });
+
+  var dir = angleDeg > 0 ? '시계' : '반시계';
+  setStatus(dir + ' 방향으로 ' + Math.abs(angleDeg) + '° 돌리기');
+  animateTransform(shape, targetPoints, 500);
+}
+
+/**
+ * 도형을 복사합니다. 원본에서 한 칸 오프셋된 위치에 복사본을 생성합니다.
+ * @param {string} shapeId - 원본 도형 ID
+ * @return {Object|null} 복사된 도형
+ */
+function copyShape(shapeId) {
+  var shape = getShapeById(shapeId);
+  if (!shape) return null;
+
+  var offset = app.gridSize;
+  var newShape = JSON.parse(JSON.stringify(shape));
+  newShape.id = generateId();
+  newShape.selected = false;
+
+  newShape.points.forEach(function(p) {
+    p.x += offset;
+    p.y += offset;
+  });
+
+  app.shapes.push(newShape);
+  saveHistory();
+  selectShape(newShape.id);
+  setStatus('도형이 복사되었습니다');
+  requestRender();
+  return newShape;
+}
+
+/**
+ * 잔상(고스트)을 모두 지웁니다.
+ */
+function clearGhostShapes() {
+  app.ghostShapes = [];
+  requestRender();
+}
+</script>
+
+  <script>
+/**
+ * ===================================================
+ * 도형 탐구 웹앱 - UI 이벤트 모듈 (UI.html)
+ * ===================================================
+ * 마우스/터치/키보드 이벤트 처리, 도구 전환,
+ * PNG 내보내기, 확인 모달 등 UI 관련 기능을 담당합니다.
+ */
+
+// ===== UI 초기화 =====
+/**
+ * 모든 UI 이벤트 리스너를 등록합니다.
+ * DOM이 로드된 후 호출됩니다.
+ */
+function initUI() {
+  const canvas = app.canvas;
+
+  // --- 마우스 이벤트 ---
+  canvas.addEventListener('mousedown', onMouseDown);
+  canvas.addEventListener('mousemove', onMouseMove);
+  canvas.addEventListener('mouseup', onMouseUp);
+  canvas.addEventListener('mouseleave', onMouseLeave);
+
+  // --- 터치 이벤트 (태블릿 지원) ---
+  canvas.addEventListener('touchstart', onTouchStart, { passive: false });
+  canvas.addEventListener('touchmove', onTouchMove, { passive: false });
+  canvas.addEventListener('touchend', onTouchEnd, { passive: false });
+
+  // --- 키보드 이벤트 ---
+  document.addEventListener('keydown', onKeyDown);
+
+  // --- 도구 버튼 이벤트 ---
+  document.querySelectorAll('.tool-btn').forEach(btn => {
+    btn.addEventListener('click', function () {
+      const tool = this.dataset.tool;
+      if (tool) setActiveTool(tool);
+    });
+  });
+
+  // --- 기능 버튼 이벤트 ---
+  var btnUndo = document.getElementById('btnUndo');
+  var btnRedo = document.getElementById('btnRedo');
+  var btnClear = document.getElementById('btnClear');
+  var btnMeasure = document.getElementById('btnMeasure');
+  var btnSave = document.getElementById('btnSave');
+
+  if (btnUndo) btnUndo.addEventListener('click', undo);
+  if (btnRedo) btnRedo.addEventListener('click', redo);
+  if (btnClear) btnClear.addEventListener('click', handleClear);
+  if (btnMeasure) btnMeasure.addEventListener('click', toggleMeasurements);
+  if (btnSave) btnSave.addEventListener('click', exportPNG);
+
+  // --- 2단계: 정다각형 및 복사 버튼 ---
+  var btnRegularPoly = document.getElementById('btnRegularPoly');
+  var btnCopyShape = document.getElementById('btnCopyShape');
+  if (btnRegularPoly) btnRegularPoly.addEventListener('click', showRegularPolygonDialog);
+  if (btnCopyShape) btnCopyShape.addEventListener('click', function() {
+    if (app.selectedShapeId) copyShape(app.selectedShapeId);
+    else setStatus('복사할 도형을 먼저 선택하세요');
+  });
+
+  // --- 3단계: 변환 도구 버튼 (밀기/뒤집기/돌리기) ---
+  // 밀기 버튼
+  document.querySelectorAll('[data-translate]').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      handleTranslateBtn(this.dataset.translate);
+    });
+  });
+
+  // 뒤집기 버튼
+  document.querySelectorAll('[data-reflect]').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      handleReflectBtn(this.dataset.reflect);
+    });
+  });
+
+  // 돌리기 버튼
+  document.querySelectorAll('[data-rotate]').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      handleRotateBtn(parseInt(this.dataset.rotate));
+    });
+  });
+
+  // 잔상 토글 버튼
+  var btnGhost = document.getElementById('btnGhost');
+  if (btnGhost) btnGhost.addEventListener('click', toggleGhosts);
+
+  // 잔상 지우기 버튼
+  var btnClearGhost = document.getElementById('btnClearGhost');
+  if (btnClearGhost) btnClearGhost.addEventListener('click', function() {
+    clearGhostShapes();
+    setStatus('잔상이 모두 지워졌습니다');
+  });
+
+  // 정다각형 모달 확인/취소 버튼
+  var rpConfirm = document.getElementById('rpConfirm');
+  var rpCancel = document.getElementById('rpCancel');
+  if (rpConfirm) rpConfirm.addEventListener('click', handleRegularPolygonConfirm);
+  if (rpCancel) rpCancel.addEventListener('click', hideRegularPolygonDialog);
+
+  // 도구 초기 상태 설정
+  setActiveTool('pointer');
+
+  console.log('✅ UI 이벤트 초기화 완료');
+}
+
+// ===== 마우스 이벤트 처리 =====
+/**
+ * 마우스 좌표를 캔버스 기준 좌표로 변환합니다.
+ * @param {MouseEvent} e - 마우스 이벤트
+ * @return {Object} {x, y} 캔버스 기준 좌표
+ */
+function getCanvasPos(e) {
+  const rect = app.canvas.getBoundingClientRect();
+  return {
+    x: e.clientX - rect.left,
+    y: e.clientY - rect.top
+  };
+}
+
+/**
+ * 마우스 버튼 누르기 이벤트
+ */
+function onMouseDown(e) {
+  e.preventDefault();
+  const pos = getCanvasPos(e);
+  const snapped = snapToGrid(pos.x, pos.y);
+
+  app.mousePos = pos;
+  app.snappedPos = snapped;
+
+  handleToolMouseDown(snapped.x, snapped.y, pos.x, pos.y);
+}
+
+/**
+ * 마우스 이동 이벤트
+ */
+function onMouseMove(e) {
+  const pos = getCanvasPos(e);
+  const snapped = snapToGrid(pos.x, pos.y);
+
+  app.mousePos = pos;
+  app.snappedPos = snapped;
+
+  handleToolMouseMove(snapped.x, snapped.y, pos.x, pos.y);
+  requestRender();
+}
+
+/**
+ * 마우스 버튼 놓기 이벤트
+ */
+function onMouseUp(e) {
+  const pos = getCanvasPos(e);
+  const snapped = snapToGrid(pos.x, pos.y);
+
+  app.mousePos = pos;
+  app.snappedPos = snapped;
+
+  handleToolMouseUp(snapped.x, snapped.y);
+}
+
+/**
+ * 마우스가 캔버스 밖으로 나갈 때
+ */
+function onMouseLeave(e) {
+  if (app.isDragging) {
+    app.isDragging = false;
+    saveHistory();
+  }
+}
+
+// ===== 터치 이벤트 처리 (태블릿 지원) =====
+/**
+ * 터치 시작 이벤트
+ */
+function onTouchStart(e) {
+  e.preventDefault();
+  if (e.touches.length !== 1) return; // 단일 터치만 처리
+
+  const touch = e.touches[0];
+  const fakeEvent = { clientX: touch.clientX, clientY: touch.clientY };
+  const pos = getCanvasPos(fakeEvent);
+  const snapped = snapToGrid(pos.x, pos.y);
+
+  app.mousePos = pos;
+  app.snappedPos = snapped;
+
+  handleToolMouseDown(snapped.x, snapped.y, pos.x, pos.y);
+}
+
+/**
+ * 터치 이동 이벤트
+ */
+function onTouchMove(e) {
+  e.preventDefault();
+  if (e.touches.length !== 1) return;
+
+  const touch = e.touches[0];
+  const fakeEvent = { clientX: touch.clientX, clientY: touch.clientY };
+  const pos = getCanvasPos(fakeEvent);
+  const snapped = snapToGrid(pos.x, pos.y);
+
+  app.mousePos = pos;
+  app.snappedPos = snapped;
+
+  handleToolMouseMove(snapped.x, snapped.y, pos.x, pos.y);
+  requestRender();
+}
+
+/**
+ * 터치 끝 이벤트
+ */
+function onTouchEnd(e) {
+  e.preventDefault();
+  handleToolMouseUp(app.snappedPos.x, app.snappedPos.y);
+}
+
+// ===== 키보드 이벤트 처리 =====
+/**
+ * 키보드 단축키 처리
+ * - Ctrl+Z: 실행 취소
+ * - Ctrl+Y / Ctrl+Shift+Z: 다시 실행
+ * - Delete/Backspace: 선택된 도형 삭제
+ * - ESC: 그리기 취소 또는 선택 해제
+ * - 1~7: 도구 전환 단축키
+ */
+function onKeyDown(e) {
+  // Ctrl+Z: 실행 취소
+  if (e.ctrlKey && e.key === 'z' && !e.shiftKey) {
+    e.preventDefault();
+    undo();
+    return;
+  }
+
+  // Ctrl+Y 또는 Ctrl+Shift+Z: 다시 실행
+  if ((e.ctrlKey && e.key === 'y') || (e.ctrlKey && e.shiftKey && e.key === 'z')) {
+    e.preventDefault();
+    redo();
+    return;
+  }
+
+  // Delete 또는 Backspace: 선택된 도형 삭제
+  if (e.key === 'Delete' || e.key === 'Backspace') {
+    if (app.selectedShapeId) {
+      e.preventDefault();
+      const shape = getShapeById(app.selectedShapeId);
+      if (shape) {
+        const typeName = getShapeTypeName(shape.type);
+        removeShape(app.selectedShapeId);
+        setStatus(typeName + '이(가) 삭제되었습니다');
+      }
+    }
+    return;
+  }
+
+  // ESC: 그리기 취소 또는 선택 해제
+  if (e.key === 'Escape') {
+    if (app.isDrawing) {
+      cancelDrawing();
+    } else {
+      deselectAll();
+      setStatus('도구를 선택하세요');
+    }
+    return;
+  }
+
+  // 숫자 키 단축키: 도구 전환
+  const toolKeys = {
+    '1': 'pointer',
+    '2': 'point',
+    '3': 'segment',
+    '4': 'line',
+    '5': 'polygon',
+    '6': 'circle',
+    '7': 'delete'
+  };
+  if (toolKeys[e.key]) {
+    setActiveTool(toolKeys[e.key]);
+  }
+}
+
+// ===== 도구 전환 =====
+/**
+ * 활성 도구를 변경합니다.
+ * 현재 그리기가 진행 중이면 취소합니다.
+ * @param {string} toolName - 도구 이름
+ */
+function setActiveTool(toolName) {
+  // 진행 중인 그리기 취소
+  if (app.isDrawing) {
+    cancelDrawing();
+  }
+
+  app.activeTool = toolName;
+  app.selectedVertexIdx = -1;
+
+  // 도구 버튼 활성 상태 업데이트
+  document.querySelectorAll('.tool-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.tool === toolName);
+  });
+
+  // 캔버스 커서 변경
+  const cursors = {
+    'pointer': 'default',
+    'point': 'crosshair',
+    'segment': 'crosshair',
+    'line': 'crosshair',
+    'polygon': 'crosshair',
+    'circle': 'crosshair',
+    'delete': 'not-allowed'
+  };
+  app.canvas.style.cursor = cursors[toolName] || 'default';
+
+  // 상태 메시지 업데이트
+  const messages = {
+    'pointer': '도형을 클릭하여 선택하거나 이동하세요',
+    'point': '격자 위에 점을 클릭하세요',
+    'segment': '선분의 시작점을 클릭하세요',
+    'line': '직선이 지나갈 첫 번째 점을 클릭하세요',
+    'polygon': '다각형의 첫 번째 꼭짓점을 클릭하세요',
+    'circle': '원의 중심점을 클릭한 후 드래그하세요',
+    'delete': '삭제할 도형을 클릭하세요'
+  };
+  setStatus(messages[toolName] || '도구를 선택하세요');
+
+  requestRender();
+}
+
+// ===== 기능 버튼 핸들러 =====
+/**
+ * 측정값 표시를 토글합니다 (ON/OFF).
+ */
+function toggleMeasurements() {
+  app.showMeasurements = !app.showMeasurements;
+
+  const btn = document.getElementById('btnMeasure');
+  if (btn) {
+    btn.classList.toggle('active', app.showMeasurements);
+    btn.title = app.showMeasurements ? '측정값 숨기기' : '측정값 표시하기';
+  }
+
+  setStatus(app.showMeasurements ? '측정값 표시 ON' : '측정값 표시 OFF');
+  requestRender();
+}
+
+/**
+ * 초기화 버튼 핸들러
+ * 확인 대화상자를 표시한 후 모든 도형을 삭제합니다.
+ */
+function handleClear() {
+  if (app.shapes.length === 0) {
+    setStatus('삭제할 도형이 없습니다');
+    return;
+  }
+
+  showConfirmDialog(
+    '모든 도형을 삭제할까요?\n이 작업은 되돌릴 수 없습니다.',
+    function () {
+      clearAll();
+    }
+  );
+}
+
+/**
+ * 캔버스를 PNG 이미지로 내보냅니다.
+ * 학생들의 작품을 저장하는 데 사용합니다.
+ */
+function exportPNG() {
+  // 깨끗한 이미지를 위해 선택 해제 후 렌더링
+  const prevSelected = app.selectedShapeId;
+  deselectAll();
+
+  // 측정값 포함 여부는 현재 설정 유지
+  render();
+
+  // 캔버스를 PNG 데이터 URL로 변환
+  const dataURL = app.canvas.toDataURL('image/png');
+
+  // 다운로드 링크 생성 및 클릭
+  const link = document.createElement('a');
+  link.download = '도형_작품_' + getTimestamp() + '.png';
+  link.href = dataURL;
+  link.click();
+
+  // 원래 선택 상태 복원
+  if (prevSelected) selectShape(prevSelected);
+
+  setStatus('이미지가 저장되었습니다!');
+}
+
+/**
+ * 현재 시간 기반 타임스탬프를 생성합니다 (파일명용).
+ * @return {string} YYYYMMDD_HHMMSS 형식
+ */
+function getTimestamp() {
+  const now = new Date();
+  return now.getFullYear() +
+    String(now.getMonth() + 1).padStart(2, '0') +
+    String(now.getDate()).padStart(2, '0') + '_' +
+    String(now.getHours()).padStart(2, '0') +
+    String(now.getMinutes()).padStart(2, '0') +
+    String(now.getSeconds()).padStart(2, '0');
+}
+
+// ===== 확인 대화상자 =====
+/**
+ * 확인/취소 대화상자를 표시합니다.
+ * @param {string} message - 표시할 메시지
+ * @param {Function} onConfirm - 확인 시 실행할 콜백
+ */
+function showConfirmDialog(message, onConfirm) {
+  const overlay = document.getElementById('modalOverlay');
+  const msgEl = document.getElementById('modalMessage');
+  const confirmBtn = document.getElementById('modalConfirm');
+  const cancelBtn = document.getElementById('modalCancel');
+
+  if (!overlay) {
+    // 모달이 없으면 기본 confirm 사용
+    if (confirm(message)) onConfirm();
+    return;
+  }
+
+  msgEl.textContent = message;
+  overlay.classList.add('show');
+
+  // 이벤트 리스너 (일회성)
+  const handleConfirm = () => {
+    overlay.classList.remove('show');
+    confirmBtn.removeEventListener('click', handleConfirm);
+    cancelBtn.removeEventListener('click', handleCancel);
+    onConfirm();
+  };
+
+  const handleCancel = () => {
+    overlay.classList.remove('show');
+    confirmBtn.removeEventListener('click', handleConfirm);
+    cancelBtn.removeEventListener('click', handleCancel);
+  };
+
+  confirmBtn.addEventListener('click', handleConfirm);
+  cancelBtn.addEventListener('click', handleCancel);
+}
+
+// ===== 2단계: 정다각형 대화상자 =====
+
+/**
+ * 정다각형 생성 모달을 표시합니다.
+ */
+function showRegularPolygonDialog() {
+  var modal = document.getElementById('rpModal');
+  if (modal) modal.classList.add('show');
+}
+
+/**
+ * 정다각형 생성 모달을 숨깁니다.
+ */
+function hideRegularPolygonDialog() {
+  var modal = document.getElementById('rpModal');
+  if (modal) modal.classList.remove('show');
+}
+
+/**
+ * 정다각형 생성 확인 버튼 핸들러.
+ * 입력된 변의 수와 크기로 정다각형을 캐버스 중앙에 생성합니다.
+ */
+function handleRegularPolygonConfirm() {
+  var sidesInput = document.getElementById('rpSides');
+  var sizeInput = document.getElementById('rpSize');
+
+  var sides = parseInt(sidesInput.value) || 3;
+  var size = parseInt(sizeInput.value) || 3;
+
+  // 범위 제한
+  sides = Math.max(3, Math.min(12, sides));
+  size = Math.max(1, Math.min(10, size));
+
+  // 캔버스 중앙에 배치
+  var centerX = Math.round(app.canvasRect.width / 2 / app.gridSize) * app.gridSize;
+  var centerY = Math.round(app.canvasRect.height / 2 / app.gridSize) * app.gridSize;
+
+  createRegularPolygon(centerX, centerY, sides, size);
+  hideRegularPolygonDialog();
+}
+
+// ===== 3단계: 변환 도구 핸들러 =====
+
+/**
+ * 밀기(평행이동) 버튼 핸들러.
+ * 선택된 도형을 지정 방향으로 이동합니다.
+ * @param {string} direction - 방향 ('up', 'down', 'left', 'right')
+ */
+function handleTranslateBtn(direction) {
+  if (!app.selectedShapeId) {
+    setStatus('밀기할 도형을 먼저 선택하세요');
+    return;
+  }
+  var stepsInput = document.getElementById('translateSteps');
+  var steps = stepsInput ? parseInt(stepsInput.value) || 1 : 1;
+  translateShape(app.selectedShapeId, direction, steps);
+}
+
+/**
+ * 뒤집기(대칭이동) 버튼 핸들러.
+ * @param {string} axis - 대칭축 ('horizontal' 또는 'vertical')
+ */
+function handleReflectBtn(axis) {
+  if (!app.selectedShapeId) {
+    setStatus('뒤집을 도형을 먼저 선택하세요');
+    return;
+  }
+  reflectShape(app.selectedShapeId, axis);
+}
+
+/**
+ * 돌리기(회전이동) 버튼 핸들러.
+ * @param {number} angle - 회전 각도
+ */
+function handleRotateBtn(angle) {
+  if (!app.selectedShapeId) {
+    setStatus('돌릴 도형을 먼저 선택하세요');
+    return;
+  }
+  rotateShape(app.selectedShapeId, angle);
+}
+
+/**
+ * 잔상 표시를 토글합니다 (ON/OFF).
+ */
+function toggleGhosts() {
+  app.showGhosts = !app.showGhosts;
+  var btn = document.getElementById('btnGhost');
+  if (btn) btn.classList.toggle('active', app.showGhosts);
+  setStatus('잔상 표시 ' + (app.showGhosts ? 'ON' : 'OFF'));
+  if (!app.showGhosts) clearGhostShapes();
+}
+</script>
+
+
+  <!-- 앱 초기화 -->
+  <script>
+    /**
+     * DOM이 완전히 로드된 후 앱을 초기화합니다.
+     */
+    document.addEventListener('DOMContentLoaded', function() {
+      initApp();  // 캔버스 및 렌더링 엔진 초기화 (App.html)
+      initUI();   // UI 이벤트 리스너 등록 (UI.html)
+    });
+  </script>
+</body>
+</html>
